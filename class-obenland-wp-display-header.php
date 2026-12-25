@@ -8,7 +8,14 @@
 /**
  * Class Obenland_Wp_Display_Header.
  */
-class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
+class Obenland_Wp_Display_Header {
+
+	/**
+	 * The plugin's text domain.
+	 *
+	 * @var string
+	 */
+	protected $textdomain = 'wp-display-header';
 
 	/**
 	 * The header picked for "Random", kept so the URL and its dimensions match.
@@ -25,17 +32,38 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 * @since 1.0 - 23.03.2011
 	 */
 	public function __construct() {
-		parent::__construct(
-			array(
-				'textdomain'     => 'wp-display-header',
-				'plugin_path'    => __DIR__ . '/wp-display-header.php',
-				'donate_link_id' => 'MWUA92KA2TL6Q',
-			)
-		);
-
 		load_plugin_textdomain( 'wp-display-header', false, 'wp-display-header/lang' );
 
 		$this->hook( 'init' );
+	}
+
+	/**
+	 * Hooks methods to their WordPress Actions and Filters.
+	 *
+	 * @example:
+	 * $this->hook( 'the_title' );
+	 * $this->hook( 'init', 5 );
+	 * $this->hook( 'omg', 'is_really_tedious', 3 );
+	 *
+	 * @author Mark Jaquith
+	 * @see    http://sliwww.slideshare.net/markjaquith/creating-and-maintaining-wordpress-plugins
+	 *
+	 * @param string     $hook    Action or Filter Hook name.
+	 * @param string|int ...$args Optional. Method name, if it differs from the hook, and priority.
+	 */
+	protected function hook( $hook, ...$args ) {
+		$priority = 10;
+		$method   = $hook;
+
+		foreach ( $args as $arg ) {
+			if ( is_int( $arg ) ) {
+				$priority = $arg;
+			} else {
+				$method = $arg;
+			}
+		}
+
+		add_action( $hook, array( $this, $method ), $priority, 999 );
 	}
 
 	/**
@@ -47,6 +75,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 		$this->hook( 'theme_mod_header_image' );
 		$this->hook( 'theme_mod_header_image_data' );
 		$this->hook( 'add_meta_boxes' );
+		$this->hook( 'plugin_row_meta' );
 
 		// Save info.
 		$this->hook( 'save_post' );
@@ -67,6 +96,27 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 		$this->hook( 'admin_init', 'add_settings_field' );
 		$this->hook( 'show_user_profile', 'edit_form' );
 		$this->hook( 'edit_user_profile', 'edit_form' );
+	}
+
+	/**
+	 * Adds a Donate link to the plugin's row on the Plugins screen.
+	 *
+	 * @since 11 - 25.12.2026
+	 *
+	 * @param string[] $plugin_meta Existing links in the row.
+	 * @param string   $plugin_file Plugin the row is for.
+	 * @return string[]
+	 */
+	public function plugin_row_meta( $plugin_meta, $plugin_file ) {
+		if ( plugin_basename( __DIR__ . '/wp-display-header.php' ) === $plugin_file ) {
+			$plugin_meta[] = sprintf(
+				'<a href="%1$s" target="_blank" rel="noopener noreferrer">%2$s</a>',
+				esc_url( 'https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=MWUA92KA2TL6Q' ),
+				esc_html__( 'Donate', 'wp-display-header' )
+			);
+		}
+
+		return $plugin_meta;
 	}
 
 	/**

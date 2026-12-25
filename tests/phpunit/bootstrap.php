@@ -32,9 +32,9 @@ if ( ! file_exists( "{$wpdh_tests_dir}/includes/functions.php" ) ) {
 require_once "{$wpdh_tests_dir}/includes/functions.php";
 
 /**
- * Declares Custom Header support and loads the plugin's classes.
+ * Declares Custom Header support and loads the plugin's class.
  *
- * Deliberately only the class files. The main plugin file registers an `init`
+ * Deliberately only the class file. The main plugin file registers an `init`
  * callback that constructs a fully hooked instance, which would leave the save
  * handlers attached for the whole run: creating a post or term through the
  * factories would then reach them, and a test that had already populated $_POST
@@ -49,7 +49,6 @@ require_once "{$wpdh_tests_dir}/includes/functions.php";
 function wpdh_manually_load_plugin() {
 	add_theme_support( 'custom-header' );
 
-	require_once dirname( __DIR__, 2 ) . '/class-obenland-wp-plugins-v5.php';
 	require_once dirname( __DIR__, 2 ) . '/class-obenland-wp-display-header.php';
 }
 tests_add_filter( 'muplugins_loaded', 'wpdh_manually_load_plugin' );

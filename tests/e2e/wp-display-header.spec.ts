@@ -237,6 +237,32 @@ test.describe( 'WP Display Header', () => {
 		).toBe( '' );
 	} );
 
+	test( 'the Plugins screen links to the donation page', async ( {
+		page,
+	} ) => {
+		const donateLink = ( name: string ) =>
+			page
+				.getByRole( 'row' )
+				.filter( { hasText: 'WP Display Header' } )
+				.getByRole( 'link', { name, exact: true } );
+
+		await loginAsAdmin( page );
+		await page.goto( '/wp-admin/plugins.php' );
+		await expect( donateLink( 'Donate' ) ).toHaveAttribute(
+			'href',
+			'https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=MWUA92KA2TL6Q'
+		);
+
+		// The plugin does nothing else with a theme that has no custom headers.
+		wp( [ 'theme', 'activate', 'twentytwentyfive' ] );
+		wp( [ 'user', 'meta', 'update', 'admin', 'locale', 'de_DE' ] );
+		await page.goto( '/wp-admin/plugins.php' );
+		await expect( donateLink( 'Spenden' ) ).toBeVisible();
+
+		wp( [ 'user', 'meta', 'delete', 'admin', 'locale' ] );
+		wp( [ 'theme', 'activate', 'twentyseventeen' ] );
+	} );
+
 	test( 'theme_mod_header_image filter returns the override when post meta is set', () => {
 		// Create a post and set the per-post header URL via wp-cli — the
 		// same `_wpdh_display_header` post meta the meta box submit

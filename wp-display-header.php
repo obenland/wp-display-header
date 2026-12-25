@@ -20,11 +20,8 @@
  * @since 1.2 - 03.05.2011
  */
 function obenland_wpdh_instantiate() {
-	if ( current_theme_supports( 'custom-header' ) ) {
-		if ( ! class_exists( 'Obenland_Wp_Plugins_V5' ) ) {
-			require_once 'class-obenland-wp-plugins-v5.php';
-		}
-
+	// The Plugins screen shows the Donate link with every theme.
+	if ( current_theme_supports( 'custom-header' ) || 'plugins.php' === $GLOBALS['pagenow'] ) {
 		require_once 'class-obenland-wp-display-header.php';
 
 		new Obenland_Wp_Display_Header();
@@ -40,10 +37,6 @@ function obenland_wp_display_header_activation() {
 
 	if ( ! current_theme_supports( 'custom-header' ) ) {
 		wp_die( esc_html__( 'Your current theme does not support Custom Headers.', 'wp-display-header' ), '', array( 'back_link' => true ) );
-	}
-
-	if ( version_compare( get_bloginfo( 'version' ), '3.2', '<' ) ) {
-		wp_die( esc_html__( 'WP Display Headers requires WordPress version 3.2 or later.', 'wp-display-header' ), '', array( 'back_link' => true ) );
 	}
 }
 register_activation_hook( __FILE__, 'obenland_wp_display_header_activation' );
