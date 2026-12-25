@@ -3,7 +3,7 @@
  * Plugin Name:  WP Display Header
  * Plugin URI:   http://en.wp.obenland.it/wp-display-header/?utm_source=wordpress&utm_medium=plugin&utm_campaign=wp-display-header
  * Description:  This plugin lets you specify a header image for each post and taxonomy/author archive page individually, from your default headers and custom headers.
- * Version:      9
+ * Version:      10
  * Author:       Konstantin Obenland
  * Author URI:   http://en.wp.obenland.it/?utm_source=wordpress&utm_medium=plugin&utm_campaign=wp-display-header
  * Requires PHP: 7.4
