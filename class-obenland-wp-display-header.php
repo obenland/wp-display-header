@@ -469,9 +469,6 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	/**
 	 * Returns the name of a header, which is all that screen readers have to tell the images apart.
 	 *
-	 * Themes describe their headers, uploaded ones come with the alternative
-	 * text and the title from the media library. All of them can be empty.
-	 *
 	 * @since 11 - 25.12.2026
 	 *
 	 * @param array $header Header with its URL.
