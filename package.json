@@ -1,6 +1,6 @@
 {
 	"name": "wp-display-header",
-	"version": "10.0.0",
+	"version": "11.0.0",
 	"private": true,
 	"description": "Specify a header image per post and per taxonomy/author archive.",
 	"devDependencies": {

@@ -5,7 +5,7 @@ Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_i
 Requires at least: 3.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 10
+Stable tag: 11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,7 @@ See TwentyTwelve's `header.php` for reference.
 * Fixed the Donate link missing from the plugin’s row on the Plugins screen.
 * Screen readers now announce every header image with a name.
 * Fixed the theme’s own header images being shown in the size of the site’s header image, and with its description.
+* Fixed chosen header images being shown in the wrong size, and not being selected on the edit screens, after a site moved to HTTPS.
 
 ### 10
 * Fixed a fatal error on posts and archives set to a random header when no header images are available. They now show the site’s header image.
