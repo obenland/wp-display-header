@@ -183,6 +183,18 @@ class Wpdh_Edit_Screens_Test extends Wpdh_Test_Case {
 	}
 
 	/**
+	 * Regression: the stylesheet had WordPress's version, so browsers kept the old one after a plugin update.
+	 */
+	public function test_stylesheet_has_the_version_of_the_plugin(): void {
+		$this->plugin->register_scripts_styles();
+
+		$plugin = get_file_data( dirname( __DIR__, 2 ) . '/wp-display-header.php', array( 'version' => 'Version' ) );
+
+		$this->assertNotEmpty( $plugin['version'] );
+		$this->assertSame( $plugin['version'], wp_styles()->registered['wp-display-header']->ver );
+	}
+
+	/**
 	 * Regression: media items show the selection, but saving them skips `save_post`.
 	 */
 	public function test_media_item_saves_the_chosen_header(): void {
