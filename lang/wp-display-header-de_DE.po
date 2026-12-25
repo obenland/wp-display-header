@@ -80,7 +80,7 @@ msgstr "Der angegebene Ordner ist nicht beschreibbar! Bitte mache ihn beschreibb
 #: wp-display-header.php:252
 #, php-format
 #@ wp-display-header
-msgid "The are no headers available. Please <a href=\"%s\">upload a header image</a>!"
+msgid "There are no headers available. Please <a href=\"%s\">upload a header image</a>!"
 msgstr "Es sind keine Kopfzeilen verf&uuml;gbar. Bitte <a href=\"%s\">lade ein Kopfzeilen-Bild hoch</a> !"
 
 #. translators: plugin header field 'PluginURI'

@@ -40,17 +40,20 @@ See TwentyTwelve's `header.php` for reference.
 
 ### Plugin Filter Hooks
 
-**wpdh_show_default_header** (*bool*)
-> Whether to show the default header (true) or to look for a specifically selected header for the current request.
-
-**wpdh_get_header_posts** (*array*)
-> All attachments with the meta key `_header_image`. An array with the query vars.
-
 **wpdh_get_headers** (*array*)
-> The array with all registered headers.
+> All header images to choose from, both the ones that come with the theme and the uploaded ones. The Random option also picks from them. Each is an array with a `url`, a `thumbnail_url` and, for its name, a `description` or an `alt_text`.
+
+**wpdh_get_active_header** (*string*)
+> The header chosen for a post, archive or author page: the URL of an image, `remove-header` for no header, or an empty string for the site’s header. On the edit screen of a post it is `random` for the Random option. Runs before the three filters below.
 
 **wpdh_get_active_post_header** (*string*)
-> The url to the currently active header image.
+> The header chosen for a post, page or other content item, with the same values. The second parameter is the post ID.
+
+**wpdh_get_active_tax_header** (*string*)
+> The header chosen for a category, tag or other taxonomy archive, with the same values. The second parameter is the term taxonomy ID, or null if the archive isn’t for a term.
+
+**wpdh_get_active_author_header** (*string*)
+> The header chosen for an author page, with the same values. The second parameter is the user ID.
 
 
 ## Screenshots
@@ -60,6 +63,9 @@ See TwentyTwelve's `header.php` for reference.
 
 
 ## Changelog
+
+### 11
+* Screen readers now announce every header image with a name.
 
 ### 10
 * Fixed a fatal error on posts and archives set to a random header when no header images are available. They now show the site’s header image.
