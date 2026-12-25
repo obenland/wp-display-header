@@ -137,6 +137,7 @@ class Wpdh_Edit_Term_Test extends Wpdh_Test_Case {
 		$_POST = array(
 			'wp-display-header'       => 'https://example.com/term.jpg',
 			'wp-display-header-nonce' => 'not-a-real-nonce',
+			'tag_ID'                  => $this->term_id,
 		);
 
 		$this->plugin->edit_term( $this->term_id, $this->tt_id );

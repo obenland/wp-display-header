@@ -124,7 +124,10 @@ class Wpdh_Save_Post_Test extends Wpdh_Test_Case {
 	 */
 	public function test_ignores_request_without_nonce() {
 		wp_set_current_user( $this->editor_id );
-		$_POST = array( 'wp-display-header' => 'https://example.com/header.jpg' );
+		$_POST = array(
+			'wp-display-header' => 'https://example.com/header.jpg',
+			'post_ID'           => $this->post_id,
+		);
 
 		$this->plugin->save_post( $this->post_id );
 
@@ -139,6 +142,7 @@ class Wpdh_Save_Post_Test extends Wpdh_Test_Case {
 		$_POST = array(
 			'wp-display-header'       => 'https://example.com/header.jpg',
 			'wp-display-header-nonce' => 'not-a-real-nonce',
+			'post_ID'                 => $this->post_id,
 		);
 
 		$this->plugin->save_post( $this->post_id );
@@ -172,6 +176,22 @@ class Wpdh_Save_Post_Test extends Wpdh_Test_Case {
 		update_post_meta( $this->post_id, '_wpdh_display_header', 'https://example.com/keep.jpg' );
 
 		$this->post_as( $this->editor_id, null, array( 'post_ID' => $this->post_id ) );
+		$this->plugin->save_post( $this->post_id );
+
+		$this->assertSame( 'https://example.com/keep.jpg', $this->stored_header() );
+	}
+
+	/**
+	 * Autosaves leave the saved header alone.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_autosave_keeps_the_header(): void {
+		define( 'DOING_AUTOSAVE', true );
+		update_post_meta( $this->post_id, '_wpdh_display_header', 'https://example.com/keep.jpg' );
+
+		$this->post_as( $this->editor_id, 'random', array( 'post_ID' => $this->post_id ) );
 		$this->plugin->save_post( $this->post_id );
 
 		$this->assertSame( 'https://example.com/keep.jpg', $this->stored_header() );

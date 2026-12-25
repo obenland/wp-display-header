@@ -66,8 +66,8 @@ jobs:
             - name: Install Composer dependencies
               uses: 'ramsey/composer-install@v4'
 
-            - name: Start WordPress (tests environment)
-              run: npm run start:test
+            - name: Start WordPress (tests environment, with Xdebug)
+              run: npm run start:test -- --xdebug=coverage
 
-            - name: Run PHPUnit
-              run: npm run test:php
+            - name: Run PHPUnit and require 100% coverage
+              run: npm run test:php:coverage

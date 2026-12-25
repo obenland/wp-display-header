@@ -31,28 +31,46 @@ if ( ! file_exists( "{$wpdh_tests_dir}/includes/functions.php" ) ) {
 
 require_once "{$wpdh_tests_dir}/includes/functions.php";
 
+// No test may depend on another server.
+define( 'WP_HTTP_BLOCK_EXTERNAL', true );
+
 /**
- * Declares Custom Header support and loads the plugin's class.
- *
- * Deliberately only the class file. The main plugin file registers an `init`
- * callback that constructs a fully hooked instance, which would leave the save
- * handlers attached for the whole run: creating a post or term through the
- * factories would then reach them, and a test that had already populated $_POST
- * would see a write it never asked for. Each test constructs the instance it
- * needs and calls it directly instead.
- *
- * Custom Header support is declared because the plugin is only meaningful on a
- * theme that has it.
+ * Declares Custom Header support, because the plugin does nothing without it.
  *
  * @since 9 - 02.09.2026
  */
-function wpdh_manually_load_plugin() {
+function wpdh_add_theme_support() {
 	add_theme_support( 'custom-header' );
-
-	require_once dirname( __DIR__, 2 ) . '/class-obenland-wp-display-header.php';
 }
-tests_add_filter( 'muplugins_loaded', 'wpdh_manually_load_plugin' );
+tests_add_filter( 'muplugins_loaded', 'wpdh_add_theme_support' );
 
 require "{$wpdh_tests_dir}/includes/bootstrap.php";
+
+$wpdh_coverage_file = getenv( 'BOOTSTRAP_COVERAGE' );
+
+// PHPUnit only counts lines that run during a test, so count those that run while the plugin loads here.
+if ( $wpdh_coverage_file ) {
+	$wpdh_filter = new \SebastianBergmann\CodeCoverage\Filter();
+	$wpdh_filter->includeFiles( glob( "{$wpdh_root}/*.php" ) );
+
+	$wpdh_coverage = new \SebastianBergmann\CodeCoverage\CodeCoverage(
+		( new \SebastianBergmann\CodeCoverage\Driver\Selector() )->forLineCoverage( $wpdh_filter ),
+		$wpdh_filter
+	);
+	$wpdh_coverage->start( 'bootstrap' );
+}
+
+/*
+ * Load the plugin only now, after `init`. Otherwise its save handlers would
+ * stay attached for the whole run, and factories would reach them. Each test
+ * constructs the instance it needs instead.
+ */
+require_once "{$wpdh_root}/wp-display-header.php";
+obenland_wpdh_instantiate();
+
+if ( $wpdh_coverage_file ) {
+	$wpdh_coverage->stop();
+	( new \SebastianBergmann\CodeCoverage\Report\PHP() )->process( $wpdh_coverage, $wpdh_coverage_file );
+}
 
 require_once __DIR__ . '/class-wpdh-test-case.php';

@@ -88,6 +88,9 @@ jobs:
                   node-version-file: '.nvmrc'
                   cache: npm
 
+            - name: Install Composer dependencies
+              uses: 'ramsey/composer-install@v4'
+
             - name: npm install
               run: npm ci
 
@@ -97,8 +100,29 @@ jobs:
             - name: Start WordPress (latest stable, with twentyseventeen)
               run: npm run start
 
+            - name: Start WordPress (tests environment)
+              run: npm run start:test
+
+            - name: Check that both sites run the new WordPress version
+              env:
+                  EXPECTED: ${{ needs.check.outputs.full }}
+              run: |
+                  npm run wp-env -- run cli wp core version | grep -Fx "$EXPECTED"
+                  npm run wp-env -- run cli --config .wp-env.test.json wp core version | grep -Fx "$EXPECTED"
+
+            - name: Run PHPUnit against latest WordPress
+              run: npm run test:php
+
             - name: Run Playwright E2E against latest WordPress
               run: npm run test:e2e
+
+            - name: Upload Playwright report on failure
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: playwright-report
+                  path: playwright-report/
+                  retention-days: 14
 
     update:
         needs: [check, validate]
@@ -162,9 +186,9 @@ jobs:
                           gh pr merge --squash --delete-branch "$PR"
                           ;;
                       BLOCKED | BEHIND)
-                          # Required PR checks (PHPUnit/Playwright) skip README-only changes, so they
-                          # never report on this PR. The validate job already ran the same tests
-                          # against latest WP before opening the PR, so bypass branch protection.
+                          # The required Playwright check has only just started on this PR. The validate
+                          # job already ran PHPUnit and Playwright against latest WP before opening the
+                          # PR, so bypass branch protection.
                           gh pr merge --admin --squash --delete-branch "$PR"
                           ;;
                       *)

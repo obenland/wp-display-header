@@ -1,382 +1,457 @@
-import { test, expect } from '@playwright/test';
-import { loginAsAdmin, wp } from './utils';
+import type { Page } from '@playwright/test';
+import {
+	expect,
+	expectHeader,
+	openBlockEditor,
+	saveInBlockEditor,
+	test,
+	wp,
+	type Site,
+} from './utils';
 
 /**
- * End-to-end coverage for WP Display Header.
+ * Submits a classic edit screen and waits for WordPress to confirm it.
  *
- * The plugin only instantiates when the active theme supports
- * `custom-header`. wp-env is configured to install + activate
- * Twenty Seventeen, which does support it.
- *
- * Four things to pin:
- *
- * 1. The Header meta box is added to the post edit screen — the
- *    plugin's main user-facing control. If the meta box never renders,
- *    no per-post header can ever be set.
- *
- * 2. Saving a post header URL via the meta box (simulated through the
- *    underlying post-meta storage `_wpdh_display_header`, which is
- *    what the meta box submit handler writes) actually overrides
- *    `theme_mod_header_image` for that post — i.e. the plugin's
- *    `theme_mod_header_image` filter callback queries the post meta
- *    and returns the override URL on a singular view.
- *
- * 3. With no override saved, the same filter chain returns the input
- *    unchanged. The plugin must not regress the unmodified path.
- *
- * 4. Taxonomy archives render without PHP warnings whether or not the
- *    `wpdh_tax_meta` option holds a usable value, and honour a header
- *    saved for the term. See the taxonomy describe block below for why
- *    the warning, rather than the returned header, is what's asserted.
+ * @param page   Edit screen.
+ * @param button Label of the button.
+ * @param notice Confirmation.
  */
-
-const OVERRIDE_URL =
-	'https://example.com/wp-content/uploads/wpdh-test-header.jpg';
-
-/** Disambiguates categories created within the same millisecond. */
-let uniqueSuffix = 0;
-
-/**
- * Asks wp-cli to apply `theme_mod_header_image` in a singular-post
- * context for the given post ID. The plugin's filter callback only
- * queries the post meta when `is_singular()` is true, so the wp eval
- * sets up a `WP_Query` for the specific post and assigns it to both
- * `$wp_query` and `$wp_the_query` (some WP code paths read one or the
- * other). Returning the input default unchanged is the "no override"
- * case.
- */
-function applyHeaderFilterForPost(
-	postId: string,
-	defaultHeader: string
-): string {
-	return wp( [
-		'eval',
-		`global $wp_query, $wp_the_query;
-$q = new WP_Query( array( 'p' => ${ postId }, 'post_type' => 'post' ) );
-$wp_query = $q;
-$wp_the_query = $q;
-// the_post() advances the loop pointer and assigns the global \$post,
-// which the plugin's get_active_post_header() consults via get_post().
-// Without it the method reads get_post()->ID on a null and bails to
-// the input default.
-$q->the_post();
-echo apply_filters( 'theme_mod_header_image', '${ defaultHeader }' );`,
-	] );
+async function submit(
+	page: Page,
+	button: string,
+	notice: string
+): Promise< void > {
+	await page.getByRole( 'button', { name: button, exact: true } ).click();
+	await expect( page.getByText( notice ).first() ).toBeVisible();
 }
 
-/**
- * Applies `theme_mod_header_image` in a category archive context. The
- * plugin's callback only consults `wpdh_tax_meta` when `is_category()`
- * is true, and reads the term from `get_queried_object()`, so the wp
- * eval builds a category `WP_Query` and assigns it to both `$wp_query`
- * and `$wp_the_query`. No `the_post()` here — unlike the post path,
- * `get_active_tax_header()` never touches the loop.
- */
-function applyHeaderFilterForCategory(
-	termId: string,
-	defaultHeader: string
-): string {
-	return wp( [
-		'eval',
-		`global $wp_query, $wp_the_query;
-$q = new WP_Query( array( 'cat' => ${ termId } ) );
-$wp_query = $q;
-$wp_the_query = $q;
-echo apply_filters( 'theme_mod_header_image', '${ defaultHeader }' );`,
-	] );
-}
+test.describe( 'choosing a header image', () => {
+	const names = {
+		post: 'a post',
+		page: 'a page',
+		posts_page: 'the posts page',
+	};
 
-/**
- * Creates a category with one published post in it, so the archive is a
- * real query with results rather than a 404.
- *
- * The name is suffixed to keep it unique: `wp term create` fails on a
- * duplicate name, and wp-env keeps its database between runs.
- *
- * @param name Category name.
- * @return The term ID and its term taxonomy ID — `wpdh_tax_meta` is
- *         keyed by the latter, and the two are not interchangeable.
- */
-function createCategoryWithPost( name: string ): {
-	termId: string;
-	ttId: string;
-} {
-	const uniqueName = `${ name } ${ Date.now() }-${ uniqueSuffix++ }`;
-	const termId = wp( [
-		'term',
-		'create',
-		'category',
-		uniqueName,
-		'--porcelain',
-	] );
-	const ttId = wp( [
-		'term',
-		'get',
-		'category',
-		termId,
-		'--field=term_taxonomy_id',
-	] );
+	for ( const name of Object.keys( names ) as Array< keyof typeof names > ) {
+		test( `${ names[ name ] } shows the header chosen in the block editor`, async ( {
+			page,
+			site,
+		} ) => {
+			const editUrl = `/wp-admin/post.php?post=${ site.posts[ name ] }&action=edit`;
+			const { green } = site.images;
 
-	wp( [
-		'post',
-		'create',
-		'--post_type=post',
-		'--post_status=publish',
-		`--post_title=${ uniqueName } post`,
-		`--post_category=${ termId }`,
-		'--porcelain',
-	] );
+			await openBlockEditor( page, editUrl );
+			await expect(
+				page.getByRole( 'radio', { name: 'Default:' } )
+			).toBeChecked();
+			await page.getByRole( 'radio', { name: 'green.png' } ).check();
+			await saveInBlockEditor( page );
 
-	return { termId, ttId };
-}
+			await expectHeader( page, site.postUrls[ name ], green );
+			await expectHeader( page, site.postUrls.book, site.images.site );
+			await openBlockEditor( page, editUrl );
+			await expect(
+				page.getByRole( 'radio', { name: 'green.png' } )
+			).toBeChecked();
+		} );
+	}
 
-/**
- * Empties debug.log so a following page load can be asserted on in
- * isolation.
- */
-function truncateDebugLog(): void {
-	wp( [ 'eval', "file_put_contents( WP_CONTENT_DIR . '/debug.log', '' );" ] );
-}
+	const screens: Array< {
+		name: string;
+		editUrl: ( site: Site ) => string;
+		viewUrl: ( site: Site ) => string;
+		button: string;
+		notice: string;
+	} > = [
+		{
+			name: 'an item of a custom post type',
+			editUrl: ( site ) =>
+				`/wp-admin/post.php?post=${ site.posts.book }&action=edit`,
+			viewUrl: ( site ) => site.postUrls.book,
+			button: 'Update',
+			notice: 'Post updated.',
+		},
+		{
+			name: 'a media item',
+			editUrl: ( site ) =>
+				`/wp-admin/post.php?post=${ site.posts.media }&action=edit`,
+			viewUrl: ( site ) => site.postUrls.media,
+			button: 'Update',
+			notice: 'Media file updated.',
+		},
+		{
+			name: 'a category',
+			editUrl: ( site ) =>
+				`/wp-admin/term.php?taxonomy=category&tag_ID=${ site.terms.category }`,
+			viewUrl: ( site ) => site.termUrls.category,
+			button: 'Update',
+			notice: 'Category updated.',
+		},
+		{
+			name: 'a tag',
+			editUrl: ( site ) =>
+				`/wp-admin/term.php?taxonomy=post_tag&tag_ID=${ site.terms.post_tag }`,
+			viewUrl: ( site ) => site.termUrls.post_tag,
+			button: 'Update',
+			notice: 'Tag updated.',
+		},
+		{
+			name: 'a term of a custom taxonomy',
+			editUrl: ( site ) =>
+				`/wp-admin/term.php?taxonomy=genre&tag_ID=${ site.terms.genre }`,
+			viewUrl: ( site ) => site.termUrls.genre,
+			button: 'Update',
+			notice: 'Item updated.',
+		},
+		{
+			name: 'one’s own author page',
+			editUrl: () => '/wp-admin/profile.php',
+			viewUrl: ( site ) => site.userUrls.admin,
+			button: 'Update Profile',
+			notice: 'Profile updated.',
+		},
+		{
+			name: 'another user’s author page',
+			editUrl: ( site ) =>
+				`/wp-admin/user-edit.php?user_id=${ site.users.author }`,
+			viewUrl: ( site ) => site.userUrls.author,
+			button: 'Update User',
+			notice: 'User updated.',
+		},
+	];
 
-/**
- * Returns the contents of debug.log, or an empty string if WordPress
- * has not had cause to create it.
- */
-function readDebugLog(): string {
-	return wp( [
-		'eval',
-		`$log = WP_CONTENT_DIR . '/debug.log';
-echo file_exists( $log ) ? file_get_contents( $log ) : '';`,
-	] );
-}
+	for ( const { name, editUrl, viewUrl, button, notice } of screens ) {
+		test( `${ name } shows the header chosen on its edit screen`, async ( {
+			page,
+			site,
+		} ) => {
+			const { green } = site.images;
 
-test.describe( 'WP Display Header', () => {
-	test( 'renders the Header meta box on the post edit screen', async ( {
+			await expectHeader( page, viewUrl( site ), site.images.site );
+
+			await page.goto( editUrl( site ) );
+			await expect(
+				page.getByRole( 'radio', { name: 'Default:' } )
+			).toBeChecked();
+			// The plugin's stylesheet puts the images next to each other.
+			await expect( page.locator( '.default-header' ).first() ).toHaveCSS(
+				'float',
+				'left'
+			);
+			await page.getByRole( 'radio', { name: 'green.png' } ).check();
+			await submit( page, button, notice );
+
+			await expectHeader( page, viewUrl( site ), green );
+			await page.goto( editUrl( site ) );
+			await expect(
+				page.getByRole( 'radio', { name: 'green.png' } )
+			).toBeChecked();
+		} );
+	}
+} );
+
+test.describe( 'other options', () => {
+	test( 'Default brings back the site’s header, also in the block editor', async ( {
 		page,
+		site,
 	} ) => {
-		await loginAsAdmin( page );
-
-		// Create a post via wp-cli so we have a stable ID to edit.
-		const postId = wp( [
-			'post',
-			'create',
-			'--post_type=post',
-			'--post_status=publish',
-			'--post_title=Header meta box test',
-			'--porcelain',
-		] );
-		expect( postId ).toMatch( /^\d+$/ );
-
-		// Open the legacy classic editor where this plugin's add_meta_boxes
-		// hook fires; the block editor doesn't render PHP-side meta boxes
-		// the same way, but the underlying hook is still wired in.
-		await page.goto(
-			`/wp-admin/post.php?post=${ postId }&action=edit&classic-editor`
-		);
-
-		// The meta box's wrapper id is the same as the meta box id
-		// registered by add_meta_box('wp-display-header', ...).
-		const metaBox = page.locator( '#wp-display-header' );
-		await expect( metaBox ).toBeAttached( { timeout: 10000 } );
-	} );
-
-	/**
-	 * The block editor sends the meta box as form data, without the button
-	 * that submitted it, so going back to the default has to be a field.
-	 */
-	test( 'choosing Default in the block editor drops the saved header', async ( {
-		page,
-	} ) => {
-		const postId = wp( [
-			'post',
-			'create',
-			'--post_type=post',
-			'--post_status=publish',
-			'--post_title=Back to default',
-			'--porcelain',
-		] );
+		const id = site.posts.post;
 		wp( [
 			'post',
 			'meta',
-			'update',
-			postId,
+			'add',
+			`${ id }`,
 			'_wpdh_display_header',
-			OVERRIDE_URL,
+			site.images.green.url,
 		] );
+		await expectHeader( page, site.postUrls.post, site.images.green );
 
-		await loginAsAdmin( page );
-		await page.goto( `/wp-admin/post.php?post=${ postId }&action=edit` );
-		await page.waitForFunction( () =>
-			( window as any ).wp?.data
-				?.select( 'core/editor' )
-				?.getCurrentPostId()
+		await openBlockEditor(
+			page,
+			`/wp-admin/post.php?post=${ id }&action=edit`
 		);
-		await page.evaluate( () => {
-			const preferences = ( window as any ).wp.data.dispatch(
-				'core/preferences'
-			);
-			preferences.set( 'core/edit-post', 'welcomeGuide', false );
-			preferences.set( 'core/edit-post', 'metaBoxesMainIsOpen', true );
-		} );
-
 		await page.getByLabel( 'Default: Show the site’s header' ).check();
-		const saved = page.waitForResponse( ( response ) =>
-			response.url().includes( 'meta-box-loader' )
+		await saveInBlockEditor( page );
+
+		await expectHeader( page, site.postUrls.post, site.images.site );
+	} );
+
+	test( 'None hides the header', async ( { page, site } ) => {
+		await expectHeader( page, site.postUrls.book, site.images.site );
+
+		await page.goto(
+			`/wp-admin/post.php?post=${ site.posts.book }&action=edit`
+		);
+		await page.getByLabel( 'None: Show no header image.' ).check();
+		await submit( page, 'Update', 'Post updated.' );
+
+		await page.goto( site.postUrls.book );
+		await expect(
+			page.getByRole( 'heading', { name: 'E2E book' } )
+		).toBeVisible();
+		await expect( page.locator( '#wp-custom-header' ) ).toHaveCount( 0 );
+	} );
+
+	test( 'Random shows one of the available headers, even if the site has none', async ( {
+		page,
+		site,
+	} ) => {
+		wp( [ 'theme', 'mod', 'set', 'header_image', 'remove-header' ] );
+
+		await page.goto(
+			`/wp-admin/post.php?post=${ site.posts.book }&action=edit`
 		);
 		await page
-			.getByRole( 'region', { name: 'Editor top bar' } )
-			.getByRole( 'button', { name: 'Save', exact: true } )
-			.click();
-		await saved;
+			.getByLabel( 'Random: Show a different image on each page.' )
+			.check();
+		await submit( page, 'Update', 'Post updated.' );
+		await expect(
+			page.getByRole( 'radio', { name: 'Random:' } )
+		).toBeChecked();
+		const available = await page
+			.locator( '.default-header input' )
+			.evaluateAll( ( inputs ) =>
+				inputs.map( ( input ) => ( input as HTMLInputElement ).value )
+			);
+		expect( available ).toContain( site.images.green.url );
 
-		expect(
-			wp( [
-				'eval',
-				`echo get_post_meta( ${ postId }, '_wpdh_display_header', true );`,
-			] )
-		).toBe( '' );
+		await page.goto( site.postUrls.book );
+		expect( available ).toContain(
+			await page.locator( '#wp-custom-header img' ).getAttribute( 'src' )
+		);
 	} );
 
-	test( 'the Plugins screen links to the donation page', async ( {
+	test( 'the theme’s own header image can be chosen', async ( {
 		page,
+		site,
 	} ) => {
-		const donateLink = ( name: string ) =>
-			page
-				.getByRole( 'row' )
-				.filter( { hasText: 'WP Display Header' } )
-				.getByRole( 'link', { name, exact: true } );
-
-		await loginAsAdmin( page );
-		await page.goto( '/wp-admin/plugins.php' );
-		await expect( donateLink( 'Donate' ) ).toHaveAttribute(
-			'href',
-			'https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=MWUA92KA2TL6Q'
+		await page.goto(
+			`/wp-admin/post.php?post=${ site.posts.book }&action=edit`
 		);
+		await page
+			.getByRole( 'radio', { name: 'Default Header Image' } )
+			.check();
+		await submit( page, 'Update', 'Post updated.' );
 
-		// The plugin does nothing else with a theme that has no custom headers.
-		wp( [ 'theme', 'activate', 'twentytwentyfive' ] );
-		wp( [ 'user', 'meta', 'update', 'admin', 'locale', 'de_DE' ] );
+		await page.goto( site.postUrls.book );
+		await expect( page.locator( '#wp-custom-header img' ) ).toHaveAttribute(
+			'src',
+			/\/wp-content\/themes\/twentyseventeen\/assets\/images\/header\.jpg$/
+		);
+	} );
+
+	test( 'a header added by other code keeps its encoded address', async ( {
+		page,
+		site,
+	} ) => {
+		await page.goto(
+			`/wp-admin/post.php?post=${ site.posts.book }&action=edit`
+		);
+		await page
+			.getByRole( 'radio', { name: 'Header added by code' } )
+			.check();
+		await submit( page, 'Update', 'Post updated.' );
+
+		await page.goto( site.postUrls.book );
+		await expect( page.locator( '#wp-custom-header img' ) ).toHaveAttribute(
+			'src',
+			/\/gr%C3%BCn%20sky\.jpg$/
+		);
+	} );
+} );
+
+test.describe( 'themes', () => {
+	test( 'a theme without header images offers to upload one and shows the site’s header instead of a random one', async ( {
+		page,
+		site,
+	} ) => {
+		const { site: siteHeader } = site.images;
+
+		await page.goto(
+			`/wp-admin/post.php?post=${ site.posts.book }&action=edit`
+		);
+		await page.getByRole( 'radio', { name: 'Random:' } ).check();
+		await submit( page, 'Update', 'Post updated.' );
+
+		wp( [ 'theme', 'activate', 'header-support' ] );
+		wp( [ 'theme', 'mod', 'set', 'header_image', siteHeader.url ] );
+
+		await page.goto( site.postUrls.book );
+		await expect(
+			page.getByRole( 'img', { name: 'Header' } )
+		).toHaveAttribute( 'src', siteHeader.url );
+
+		await page.goto(
+			`/wp-admin/post.php?post=${ site.posts.book }&action=edit`
+		);
+		await page
+			.getByRole( 'link', { name: 'upload a header image' } )
+			.click();
+		await expect(
+			page.getByRole( 'heading', { name: 'Custom Header', exact: true } )
+		).toBeVisible();
+	} );
+
+	test( 'the plugin needs a theme with custom headers', async ( {
+		page,
+		site,
+	} ) => {
+		wp( [ 'plugin', 'deactivate', 'wp-display-header' ] );
+		wp( [ 'theme', 'activate', 'no-header-support' ] );
+
 		await page.goto( '/wp-admin/plugins.php' );
-		await expect( donateLink( 'Spenden' ) ).toBeVisible();
+		await page
+			.getByRole( 'link', {
+				name: 'Activate WP Display Header',
+				exact: true,
+			} )
+			.click();
+		await expect(
+			page.getByText(
+				'Your current theme does not support Custom Headers.'
+			)
+		).toBeVisible();
 
-		// Searching replaces the rows with ones rendered by admin-ajax.php.
-		await page.locator( '#plugin-search-input' ).fill( 'display' );
-		await expect( page.locator( '.subtitle' ) ).toContainText( 'display' );
-		await expect( donateLink( 'Spenden' ) ).toBeVisible();
-
-		wp( [ 'user', 'meta', 'delete', 'admin', 'locale' ] );
 		wp( [ 'theme', 'activate', 'twentyseventeen' ] );
-	} );
 
-	test( 'theme_mod_header_image filter returns the override when post meta is set', () => {
-		// Create a post and set the per-post header URL via wp-cli — the
-		// same `_wpdh_display_header` post meta the meta box submit
-		// handler writes (see class-obenland-wp-display-header.php's
-		// `save_post` callback: `update_post_meta( $post_ID,
-		// '_wpdh_display_header', $value );`).
-		const postId = wp( [
-			'post',
-			'create',
-			'--post_type=post',
-			'--post_status=publish',
-			'--post_title=Override Header',
-			'--porcelain',
-		] );
-
-		wp( [
-			'post',
-			'meta',
-			'update',
-			postId,
-			'_wpdh_display_header',
-			OVERRIDE_URL,
-		] );
-
-		expect( applyHeaderFilterForPost( postId, 'default-header.jpg' ) ).toBe(
-			OVERRIDE_URL
+		await page.goto( '/wp-admin/plugins.php' );
+		await page
+			.getByRole( 'link', {
+				name: 'Activate WP Display Header',
+				exact: true,
+			} )
+			.click();
+		await expect(
+			page.getByRole( 'link', {
+				name: 'Deactivate WP Display Header',
+				exact: true,
+			} )
+		).toBeVisible();
+		await page.goto(
+			`/wp-admin/post.php?post=${ site.posts.book }&action=edit`
 		);
-	} );
+		await expect(
+			page.getByRole( 'radio', { name: 'Random:' } )
+		).toBeVisible();
 
-	test( 'theme_mod_header_image filter passes through when no post meta is set', () => {
-		const postId = wp( [
-			'post',
-			'create',
-			'--post_type=post',
-			'--post_status=publish',
-			'--post_title=No Header Override',
-			'--porcelain',
-		] );
+		wp( [ 'theme', 'activate', 'no-header-support' ] );
 
-		expect( applyHeaderFilterForPost( postId, 'default-header.jpg' ) ).toBe(
-			'default-header.jpg'
+		await page.goto(
+			`/wp-admin/post.php?post=${ site.posts.book }&action=edit`
 		);
+		await expect(
+			page.getByRole( 'button', { name: 'Update', exact: true } )
+		).toBeVisible();
+		await expect(
+			page.getByRole( 'radio', { name: 'Random:' } )
+		).toHaveCount( 0 );
 	} );
+} );
 
-	/**
-	 * Taxonomy archives — see https://github.com/obenland/wp-display-header/issues/79.
-	 *
-	 * `get_active_tax_header()` used to assign `$tt_id` only inside an
-	 * `if ( $active )` branch while reading it unconditionally in the
-	 * `apply_filters()` call below it, so an empty `wpdh_tax_meta` made
-	 * every taxonomy archive emit `Undefined variable $tt_id`.
-	 *
-	 * The returned header is *not* what pins that bug: with no option
-	 * set, the buggy code passed `false` to `get_active_header()` and
-	 * the caller's truthiness check left the header untouched — exactly
-	 * what the fixed code does with `''`. The warning was the only
-	 * observable difference, so that is what the first test asserts on.
-	 * It reads debug.log rather than the rendered page: `display_errors`
-	 * is off in the wp-env PHP image, so the warning never reaches the
-	 * response body, but .wp-env.json sets `WP_DEBUG_LOG`.
-	 */
-	test.describe( 'taxonomy archives', () => {
-		test( 'render without PHP warnings when wpdh_tax_meta is unset', async ( {
-			page,
-		} ) => {
-			const { termId } = createCategoryWithPost( 'Unset Tax Meta' );
+test( 'the Plugins screen links to the donation page', async ( {
+	page,
+	site,
+} ) => {
+	const row = page
+		.getByRole( 'row' )
+		.filter( { hasText: 'WP Display Header' } );
 
-			wp( [ 'eval', "delete_option( 'wpdh_tax_meta' );" ] );
-			truncateDebugLog();
+	await page.goto( '/wp-admin/plugins.php' );
+	await expect(
+		row.getByRole( 'link', { name: 'Donate', exact: true } )
+	).toHaveAttribute(
+		'href',
+		'https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=MWUA92KA2TL6Q'
+	);
 
-			const response = await page.goto( `/?cat=${ termId }` );
-			expect( response?.status() ).toBe( 200 );
+	// The plugin does nothing else with a theme that has no custom headers.
+	wp( [ 'theme', 'activate', 'no-header-support' ] );
+	wp( [ 'user', 'meta', 'update', 'admin', 'locale', 'de_DE' ] );
+	await page.goto( '/wp-admin/plugins.php' );
+	await expect(
+		row.getByRole( 'link', { name: 'Spenden', exact: true } )
+	).toBeVisible();
 
-			expect( readDebugLog() ).not.toContain( 'Undefined variable' );
-		} );
+	// Searching replaces the rows with ones rendered by admin-ajax.php.
+	await page.locator( '#plugin-search-input' ).fill( 'display' );
+	await expect( page.locator( '.subtitle' ) ).toContainText( 'display' );
+	await expect(
+		row.getByRole( 'link', { name: 'Spenden', exact: true } )
+	).toBeVisible();
+} );
 
-		test( 'theme_mod_header_image filter returns the override saved for the term', () => {
-			const { termId, ttId } =
-				createCategoryWithPost( 'Override Tax Meta' );
+test( 'the edit screens of comments and links have no header selection', async ( {
+	page,
+	site,
+} ) => {
+	await page.goto(
+		`/wp-admin/comment.php?action=editcomment&c=${ site.comment }`
+	);
+	await expect(
+		page.getByRole( 'heading', { name: 'Edit Comment' } )
+	).toBeVisible();
+	await expect( page.getByRole( 'radio', { name: 'Random:' } ) ).toHaveCount(
+		0
+	);
 
-			// The same option shape the edit_term handler writes:
-			// `$term_meta[ $tt_id ] = <url>; update_option( 'wpdh_tax_meta', $term_meta );`
-			wp( [
-				'eval',
-				`update_option( 'wpdh_tax_meta', array( ${ ttId } => '${ OVERRIDE_URL }' ) );`,
-			] );
+	await page.goto( `/wp-admin/link.php?action=edit&link_id=${ site.link }` );
+	await expect(
+		page.getByRole( 'heading', { name: 'Edit Link' } )
+	).toBeVisible();
+	await expect( page.getByRole( 'radio', { name: 'Random:' } ) ).toHaveCount(
+		0
+	);
+} );
 
-			expect(
-				applyHeaderFilterForCategory( termId, 'default-header.jpg' )
-			).toBe( OVERRIDE_URL );
-		} );
+test( 'the edit screens are translated', async ( { page, site } ) => {
+	wp( [ 'user', 'meta', 'update', 'admin', 'locale', 'de_DE' ] );
+	wp( [ 'theme', 'activate', 'header-support' ] );
 
-		test( 'theme_mod_header_image filter passes through when wpdh_tax_meta is not an array', () => {
-			const { termId } = createCategoryWithPost( 'Scalar Tax Meta' );
+	await page.goto(
+		`/wp-admin/post.php?post=${ site.posts.book }&action=edit`
+	);
+	await expect(
+		page.getByRole( 'link', { name: 'lade ein Kopfzeilen-Bild hoch' } )
+	).toBeVisible();
+} );
 
-			/*
-			 * The plugin only ever writes an array, but an older version or a
-			 * manual update could leave a scalar behind. Indexing a string by
-			 * the term taxonomy ID yields a single character, which would then
-			 * be served as the header URL.
-			 */
-			wp( [
-				'eval',
-				"update_option( 'wpdh_tax_meta', str_repeat( 'x', 500 ) );",
-			] );
+test( 'deleting the plugin removes the chosen headers', async ( {
+	page,
+	site,
+} ) => {
+	const { green } = site.images;
+	wp( [
+		'eval',
+		`
+		update_post_meta( ${ site.posts.book }, '_wpdh_display_header', '${ green.url }' );
+		update_user_meta( ${ site.users.author }, 'wp-display-header', '${ green.url }' );
+		update_option( 'wpdh_tax_meta', array( get_term( ${ site.terms.genre } )->term_taxonomy_id => '${ green.url }' ) );
+		mkdir( WP_PLUGIN_DIR . '/wp-display-header-copy' );
+		foreach ( array( 'wp-display-header.php', 'uninstall.php' ) as $file ) {
+			copy( WP_PLUGIN_DIR . "/wp-display-header/$file", WP_PLUGIN_DIR . "/wp-display-header-copy/$file" );
+		}
+		`,
+	] );
+	const views = [
+		site.postUrls.book,
+		site.userUrls.author,
+		site.termUrls.genre,
+	];
+	for ( const url of views ) {
+		await expectHeader( page, url, green );
+	}
 
-			expect(
-				applyHeaderFilterForCategory( termId, 'default-header.jpg' )
-			).toBe( 'default-header.jpg' );
-		} );
-	} );
+	// Deletes an inactive copy, because the plugin itself is the working copy of the repository.
+	await page.goto( '/wp-admin/plugins.php' );
+	page.once( 'dialog', ( dialog ) => dialog.accept() );
+	await page
+		.getByRole( 'link', { name: 'Delete WP Display Header', exact: true } )
+		.click();
+	await expect(
+		page.getByText( 'WP Display Header was successfully deleted.' )
+	).toBeVisible();
+
+	for ( const url of views ) {
+		await expectHeader( page, url, site.images.site );
+	}
 } );
