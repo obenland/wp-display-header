@@ -50,6 +50,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 
 		// Save info.
 		$this->hook( 'save_post' );
+		$this->hook( 'edit_attachment', 'save_post' );
 		$this->hook( 'edit_term' );
 		$this->hook( 'personal_options_update', 'update_user' );
 		$this->hook( 'edit_user_profile_update', 'update_user' );

@@ -127,6 +127,19 @@ class Wpdh_Edit_Screens_Test extends Wpdh_Test_Case {
 	}
 
 	/**
+	 * Regression: media items show the selection, but saving them skips `save_post`.
+	 */
+	public function test_media_item_saves_the_chosen_header(): void {
+		$attachment_id = self::factory()->attachment->create();
+		$admin_id      = self::factory()->user->create( array( 'role' => 'administrator' ) );
+
+		$this->post_as( $admin_id, 'remove-header', array( 'post_ID' => $attachment_id ) );
+		wp_update_post( array( 'ID' => $attachment_id ) );
+
+		$this->assertSame( 'remove-header', get_post_meta( $attachment_id, '_wpdh_display_header', true ) );
+	}
+
+	/**
 	 * Comments and links fire the same meta box hook as posts.
 	 */
 	public function test_meta_box_is_only_added_for_post_types(): void {

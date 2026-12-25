@@ -63,7 +63,7 @@ See TwentyTwelve's `header.php` for reference.
 
 ### 10
 * Fixed a fatal error on posts and archives set to a random header when no header images are available. They now show the site’s header image.
-* Fixed the random header using the dimensions of a different image.
+* Fixed uploaded images picked as the random header using the dimensions of a different image.
 * Replaced the Restore Original Header Image button, which did nothing in the block editor, with a Default option that works on every screen.
 * Fixed the profile screen not showing the saved header, and overwriting it on the next save.
 * Fixed saving a post or term changing the header of others saved in the same request.
