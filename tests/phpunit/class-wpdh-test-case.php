@@ -62,15 +62,16 @@ abstract class Wpdh_Test_Case extends WP_UnitTestCase {
 	 * Nonces are tied to the current user, so the user is switched before the
 	 * nonce is minted.
 	 *
-	 * @param int   $user_id User making the request.
-	 * @param mixed $value   Value for the header field. Pass null to omit it.
+	 * @param int   $user_id  User making the request.
+	 * @param mixed $value    Value for the header field. Pass null to omit it.
+	 * @param array $id_field ID field of the object the form was submitted for.
 	 * @return string The nonce placed in the request.
 	 */
-	protected function post_as( $user_id, $value ) {
+	protected function post_as( $user_id, $value, $id_field ) {
 		wp_set_current_user( $user_id );
 
 		$nonce = wp_create_nonce( 'wp-display-header' );
-		$_POST = array( 'wp-display-header-nonce' => $nonce );
+		$_POST = array_merge( array( 'wp-display-header-nonce' => $nonce ), $id_field );
 
 		if ( null !== $value ) {
 			$_POST['wp-display-header'] = $value;

@@ -66,6 +66,7 @@ See TwentyTwelve's `header.php` for reference.
 * Fixed the random header using the dimensions of a different image.
 * Replaced the Restore Original Header Image button, which did nothing in the block editor, with a Default option that works on every screen.
 * Fixed the profile screen not showing the saved header, and overwriting it on the next save.
+* Fixed saving a post or term changing the header of others saved in the same request.
 * Fixed category, tag and profile screens saving the site’s current header image when no header had been chosen.
 * Added the header selection to other users’ profiles.
 * Removed the header selection from the comment and link edit screens, where it had no effect.

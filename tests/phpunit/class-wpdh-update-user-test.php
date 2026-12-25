@@ -56,7 +56,7 @@ class Wpdh_Update_User_Test extends Wpdh_Test_Case {
 	 * A user editing their own profile stores their selection.
 	 */
 	public function test_stores_url_on_own_profile() {
-		$this->post_as( $this->subscriber_id, 'https://example.com/author.jpg' );
+		$this->post_as( $this->subscriber_id, 'https://example.com/author.jpg', array( 'user_id' => $this->subscriber_id ) );
 		$this->plugin->update_user( $this->subscriber_id );
 
 		$this->assertSame( 'https://example.com/author.jpg', $this->stored_header( $this->subscriber_id ) );
@@ -66,7 +66,7 @@ class Wpdh_Update_User_Test extends Wpdh_Test_Case {
 	 * Percent-encoded octets survive the round trip.
 	 */
 	public function test_preserves_percent_encoded_url() {
-		$this->post_as( $this->subscriber_id, self::ENCODED_URL );
+		$this->post_as( $this->subscriber_id, self::ENCODED_URL, array( 'user_id' => $this->subscriber_id ) );
 		$this->plugin->update_user( $this->subscriber_id );
 
 		$this->assertSame( self::ENCODED_URL, $this->stored_header( $this->subscriber_id ) );
@@ -76,7 +76,7 @@ class Wpdh_Update_User_Test extends Wpdh_Test_Case {
 	 * An administrator may write to somebody else's profile.
 	 */
 	public function test_administrator_may_edit_another_user() {
-		$this->post_as( $this->admin_id, 'https://example.com/admin-set.jpg' );
+		$this->post_as( $this->admin_id, 'https://example.com/admin-set.jpg', array( 'user_id' => $this->other_user_id ) );
 		$this->plugin->update_user( $this->other_user_id );
 
 		$this->assertSame( 'https://example.com/admin-set.jpg', $this->stored_header( $this->other_user_id ) );
@@ -86,7 +86,7 @@ class Wpdh_Update_User_Test extends Wpdh_Test_Case {
 	 * A subscriber may not write to somebody else's profile.
 	 */
 	public function test_ignores_user_without_capability() {
-		$this->post_as( $this->subscriber_id, 'https://example.com/injected.jpg' );
+		$this->post_as( $this->subscriber_id, 'https://example.com/injected.jpg', array( 'user_id' => $this->other_user_id ) );
 		$this->plugin->update_user( $this->other_user_id );
 
 		$this->assertSame( '', $this->stored_header( $this->other_user_id ) );
@@ -98,7 +98,7 @@ class Wpdh_Update_User_Test extends Wpdh_Test_Case {
 	public function test_default_deletes_meta() {
 		update_user_meta( $this->subscriber_id, 'wp-display-header', 'https://example.com/old.jpg' );
 
-		$this->post_as( $this->subscriber_id, '' );
+		$this->post_as( $this->subscriber_id, '', array( 'user_id' => $this->subscriber_id ) );
 		$this->plugin->update_user( $this->subscriber_id );
 
 		$this->assertSame( '', $this->stored_header( $this->subscriber_id ) );
@@ -123,7 +123,7 @@ class Wpdh_Update_User_Test extends Wpdh_Test_Case {
 	 * The handler returns its argument so it stays usable as a filter.
 	 */
 	public function test_returns_user_id() {
-		$this->post_as( $this->subscriber_id, 'https://example.com/author.jpg' );
+		$this->post_as( $this->subscriber_id, 'https://example.com/author.jpg', array( 'user_id' => $this->subscriber_id ) );
 
 		$this->assertSame( $this->subscriber_id, $this->plugin->update_user( $this->subscriber_id ) );
 	}

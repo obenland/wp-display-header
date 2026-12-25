@@ -243,10 +243,10 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 * @since 1.0 - 22.01.2012
 	 */
 	public function settings_section_callback() {
-		if ( in_array( get_current_screen()->base, array( 'profile', 'user-edit' ), true ) ) {
-			esc_html_e( 'Select a header image for the author page.', 'wp-display-header' );
-		} elseif ( in_array( get_current_screen()->base, array( 'edit-tags', 'term' ), true ) ) {
+		if ( get_current_screen()->taxonomy ) {
 			esc_html_e( 'Select a header image for the taxonomy archive page.', 'wp-display-header' );
+		} else {
+			esc_html_e( 'Select a header image for the author page.', 'wp-display-header' );
 		}
 	}
 
@@ -259,23 +259,13 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 * @global WP_Term $tag     Tag term object.
 	 */
 	public function header_selection_callback() {
-		$active = '';
+		global $user_id, $tag;
 
-		switch ( get_current_screen()->base ) {
-			case 'profile':
-			case 'user-edit':
-				global $user_id;
-
-				$active = get_user_meta( $user_id, $this->textdomain, true );
-				break;
-
-			case 'edit-tags':
-			case 'term':
-				global $tag;
-
-				$tax_meta = get_option( 'wpdh_tax_meta', array() );
-				$active   = isset( $tax_meta[ $tag->term_taxonomy_id ] ) ? $tax_meta[ $tag->term_taxonomy_id ] : '';
-				break;
+		if ( get_current_screen()->taxonomy ) {
+			$tax_meta = get_option( 'wpdh_tax_meta', array() );
+			$active   = isset( $tax_meta[ $tag->term_taxonomy_id ] ) ? $tax_meta[ $tag->term_taxonomy_id ] : '';
+		} else {
+			$active = get_user_meta( $user_id, $this->textdomain, true );
 		}
 
 		$this->header_selection_form( $active );
@@ -290,7 +280,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 * @return int Post ID
 	 */
 	public function save_post( $post_ID ) {
-		$header = $this->get_submitted_header( 'edit_post', $post_ID );
+		$header = $this->get_submitted_header( 'edit_post', $post_ID, 'post_ID' );
 
 		if ( null === $header ) {
 			return $post_ID;
@@ -315,7 +305,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 * @return int Term ID
 	 */
 	public function edit_term( $term_id, $tt_id ) {
-		$header = $this->get_submitted_header( 'edit_term', $term_id );
+		$header = $this->get_submitted_header( 'edit_term', $term_id, 'tag_ID' );
 
 		if ( null === $header ) {
 			return $term_id;
@@ -343,7 +333,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 * @return int User ID
 	 */
 	public function update_user( $user_id ) {
-		$header = $this->get_submitted_header( 'edit_user', $user_id );
+		$header = $this->get_submitted_header( 'edit_user', $user_id, 'user_id' );
 
 		if ( null === $header ) {
 			return $user_id;
@@ -368,11 +358,12 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 *
 	 * @param string $capability Capability required to edit the object.
 	 * @param int    $object_id  ID of the object being edited.
+	 * @param string $id_field   Form field with the ID of the object the form was submitted for.
 	 * @return string|null Header keyword or URL, an empty string when the stored
 	 *                     header should be dropped, or null when the request
 	 *                     carries nothing to save.
 	 */
-	protected function get_submitted_header( $capability, $object_id ) {
+	protected function get_submitted_header( $capability, $object_id, $id_field ) {
 		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
 			return null;
 		}
@@ -384,6 +375,11 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 		$nonce = sanitize_text_field( wp_unslash( $_POST[ "{$this->textdomain}-nonce" ] ) );
 
 		if ( ! wp_verify_nonce( $nonce, $this->textdomain ) || ! current_user_can( $capability, $object_id ) ) {
+			return null;
+		}
+
+		// Other objects can be saved in the same request, and keep their header.
+		if ( ! isset( $_POST[ $id_field ] ) || absint( $_POST[ $id_field ] ) !== $object_id ) {
 			return null;
 		}
 

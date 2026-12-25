@@ -80,7 +80,7 @@ class Wpdh_Edit_Screens_Test extends Wpdh_Test_Case {
 	}
 
 	/**
-	 * Both profile screens show the saved header, or "Default" without one.
+	 * Every profile screen shows the saved header, or "Default" without one.
 	 *
 	 * @dataProvider data_profiles
 	 *
@@ -108,6 +108,9 @@ class Wpdh_Edit_Screens_Test extends Wpdh_Test_Case {
 			'own profile, header saved'  => array( 'profile', 'show_user_profile', 'remove-header' ),
 			'own profile, nothing saved' => array( 'profile', 'show_user_profile', '' ),
 			'other user, header saved'   => array( 'user-edit', 'edit_user_profile', 'remove-header' ),
+			'own profile, network admin' => array( 'profile-network', 'show_user_profile', 'remove-header' ),
+			'other user, network admin'  => array( 'user-edit-network', 'edit_user_profile', 'remove-header' ),
+			'own profile, user admin'    => array( 'profile-user', 'show_user_profile', 'remove-header' ),
 		);
 	}
 
