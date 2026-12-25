@@ -637,17 +637,18 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	protected function attachment_id_from_url( $image_url ) {
 		global $wpdb;
 
-		// The GUID keeps the scheme from when the image was uploaded.
-		$image_url     = set_url_scheme( $image_url, 'http' );
+		// The GUID keeps the scheme from when the image was uploaded, or has none if uploads use relative URLs.
+		$image_url     = preg_replace( '#^https?:#', '', $image_url );
 		$attachment_id = wp_cache_get( 'wpdh_attachment_id_' . $image_url, 'post' );
 
 		if ( false === $attachment_id ) {
 			//phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$attachment_id = $wpdb->get_var(
 				$wpdb->prepare(
-					"SELECT ID FROM $wpdb->posts WHERE guid IN ( %s, %s ) LIMIT 1;",
-					$image_url,
-					set_url_scheme( $image_url, 'https' )
+					"SELECT ID FROM $wpdb->posts WHERE guid IN ( %s, %s, %s ) LIMIT 1;",
+					'http:' . $image_url,
+					'https:' . $image_url,
+					$image_url
 				)
 			);
 

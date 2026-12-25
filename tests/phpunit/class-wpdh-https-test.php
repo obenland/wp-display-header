@@ -91,6 +91,7 @@ class Wpdh_Https_Test extends Wpdh_Test_Case {
 		return array(
 			'uploaded over HTTP, chosen over HTTPS' => array( 'http', 'https' ),
 			'uploaded over HTTPS, chosen over HTTP' => array( 'https', 'http' ),
+			'uploads use relative URLs'             => array( 'relative', 'relative' ),
 		);
 	}
 
