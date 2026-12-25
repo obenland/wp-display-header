@@ -89,6 +89,7 @@ function wpdh_e2e_upload_header( string $name, int $width, int $height ): array 
 function wpdh_e2e_set_up(): void {
 	require_once ABSPATH . 'wp-admin/includes/bookmark.php';
 
+	switch_theme( 'twentyseventeen' );
 	wpdh_e2e_tear_down();
 
 	$images = array(
