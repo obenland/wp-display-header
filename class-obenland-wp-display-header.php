@@ -456,8 +456,8 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 				?>
 				<div class="default-header">
 					<label>
-						<input name="wp-display-header" type="radio" value="<?php echo esc_attr( $header_url ); ?>" <?php checked( $header_url, $active ); ?> />
-						<img width="230" src="<?php echo esc_url( $header_thumbnail ); ?>" alt="<?php echo esc_attr( $header_desc ); ?>" title="<?php echo esc_attr( $header_desc ); ?>"/>
+						<input name="wp-display-header" type="radio" value="<?php echo esc_attr( $header_url ); ?>" <?php checked( set_url_scheme( $header_url ), set_url_scheme( $active ) ); ?> />
+						<img width="230" src="<?php echo esc_url( set_url_scheme( $header_thumbnail ) ); ?>" alt="<?php echo esc_attr( $header_desc ); ?>" title="<?php echo esc_attr( $header_desc ); ?>"/>
 					</label>
 				</div>
 			<?php endforeach; ?>
@@ -637,14 +637,17 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	protected function attachment_id_from_url( $image_url ) {
 		global $wpdb;
 
+		// The GUID keeps the scheme from when the image was uploaded.
+		$image_url     = set_url_scheme( $image_url, 'http' );
 		$attachment_id = wp_cache_get( 'wpdh_attachment_id_' . $image_url, 'post' );
 
 		if ( false === $attachment_id ) {
 			//phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$attachment_id = $wpdb->get_var(
 				$wpdb->prepare(
-					"SELECT ID FROM $wpdb->posts WHERE guid=%s LIMIT 1;",
-					$image_url
+					"SELECT ID FROM $wpdb->posts WHERE guid IN ( %s, %s ) LIMIT 1;",
+					$image_url,
+					set_url_scheme( $image_url, 'https' )
 				)
 			);
 
