@@ -259,6 +259,11 @@ test.describe( 'WP Display Header', () => {
 		await page.goto( '/wp-admin/plugins.php' );
 		await expect( donateLink( 'Spenden' ) ).toBeVisible();
 
+		// Searching replaces the rows with ones rendered by admin-ajax.php.
+		await page.locator( '#plugin-search-input' ).fill( 'display' );
+		await expect( page.locator( '.subtitle' ) ).toContainText( 'display' );
+		await expect( donateLink( 'Spenden' ) ).toBeVisible();
+
 		wp( [ 'user', 'meta', 'delete', 'admin', 'locale' ] );
 		wp( [ 'theme', 'activate', 'twentyseventeen' ] );
 	} );

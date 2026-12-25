@@ -20,8 +20,8 @@
  * @since 1.2 - 03.05.2011
  */
 function obenland_wpdh_instantiate() {
-	// The Plugins screen shows the Donate link with every theme.
-	if ( current_theme_supports( 'custom-header' ) || 'plugins.php' === $GLOBALS['pagenow'] ) {
+	// The Plugins screen shows the Donate link with every theme, and its search runs through admin-ajax.php.
+	if ( current_theme_supports( 'custom-header' ) || in_array( $GLOBALS['pagenow'], array( 'plugins.php', 'admin-ajax.php' ), true ) ) {
 		require_once 'class-obenland-wp-display-header.php';
 
 		new Obenland_Wp_Display_Header();
