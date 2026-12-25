@@ -214,7 +214,7 @@ function wpdh_e2e_reset(): void {
 }
 
 /**
- * Removes the content and brings back the settings from before.
+ * Removes the content and resets the settings to their defaults.
  */
 function wpdh_e2e_tear_down(): void {
 	require_once ABSPATH . 'wp-admin/includes/bookmark.php';
