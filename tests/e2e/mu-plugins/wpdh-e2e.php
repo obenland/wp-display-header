@@ -93,6 +93,7 @@ function wpdh_e2e_set_up(): void {
 		'green' => wpdh_e2e_upload_header( 'green.png', 1200, 300 ),
 		'blue'  => wpdh_e2e_upload_header( 'blue.png', 900, 200 ),
 	);
+	update_post_meta( $images['site']['id'], '_wp_attachment_image_alt', 'Header of the site' );
 	set_theme_mod( 'header_image', $images['site']['url'] );
 	set_theme_mod(
 		'header_image_data',

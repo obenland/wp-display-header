@@ -234,10 +234,14 @@ test.describe( 'other options', () => {
 		await submit( page, 'Update', 'Post updated.' );
 
 		await page.goto( site.postUrls.book );
-		await expect( page.locator( '#wp-custom-header img' ) ).toHaveAttribute(
+		const header = page.locator( '#wp-custom-header img' );
+		await expect( header ).toHaveAttribute(
 			'src',
 			/\/wp-content\/themes\/twentyseventeen\/assets\/images\/header\.jpg$/
 		);
+		await expect( header ).toHaveAttribute( 'width', '2000' );
+		await expect( header ).toHaveAttribute( 'height', '1200' );
+		await expect( header ).toHaveAttribute( 'alt', '' );
 	} );
 
 	test( 'a header added by other code keeps its encoded address', async ( {

@@ -181,6 +181,16 @@ class Obenland_Wp_Display_Header {
 					'height'        => isset( $data['height'] ) ? $data['height'] : 0,
 					'width'         => isset( $data['width'] ) ? $data['width'] : 0,
 				);
+			} else {
+				// The size registered with a header applies. Without one, WordPress uses the size the theme declares.
+				foreach ( $this->get_headers() as $header ) {
+					if ( set_url_scheme( $this->expand_header_url( $header['url'] ) ) === set_url_scheme( $active_header ) ) {
+						$header['url']           = $active_header;
+						$header['thumbnail_url'] = $active_header;
+						$header_data             = (object) $header;
+						break;
+					}
+				}
 			}
 		}
 

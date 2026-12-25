@@ -67,6 +67,7 @@ See TwentyTwelve's `header.php` for reference.
 ### 11
 * Fixed the Donate link missing from the plugin’s row on the Plugins screen.
 * Screen readers now announce every header image with a name.
+* Fixed the theme’s own header images being shown in the size of the site’s header image, and with its description.
 
 ### 10
 * Fixed a fatal error on posts and archives set to a random header when no header images are available. They now show the site’s header image.

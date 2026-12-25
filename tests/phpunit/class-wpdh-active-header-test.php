@@ -22,9 +22,14 @@ class Wpdh_Active_Header_Test extends Wpdh_Test_Case {
 	/**
 	 * Data of the site's own header.
 	 *
-	 * @var string[]
+	 * @var array<string, int|string>
 	 */
-	const SITE_DATA = array( 'url' => 'https://example.com/site.jpg' );
+	const SITE_DATA = array(
+		'attachment_id' => 123,
+		'url'           => 'https://example.com/site.jpg',
+		'width'         => 1000,
+		'height'        => 250,
+	);
 
 	/**
 	 * Gives the site its own header and hooks the plugin up.
@@ -124,12 +129,89 @@ class Wpdh_Active_Header_Test extends Wpdh_Test_Case {
 	}
 
 	/**
-	 * Headers don't have to be in the media library. Those of the theme, for example, aren't.
+	 * Regression: headers of the theme got the size and the attachment of the site's header.
+	 *
+	 * @dataProvider data_registered_sizes
+	 *
+	 * @param array<string, int> $size Size that the theme registers with the header, if any.
 	 */
-	public function test_shows_a_header_outside_the_media_library(): void {
-		$this->open_view( 'post', self::HEADER );
+	public function test_shows_a_header_outside_the_media_library( array $size ): void {
+		$header = get_template_directory_uri() . '/header.jpg';
+		register_default_headers(
+			array(
+				'wpdh' => array(
+					'url'           => '%s/header.jpg',
+					'thumbnail_url' => '%s/header-thumbnail.jpg',
+				) + $size,
+			)
+		);
 
-		$this->assertSame( self::HEADER, get_theme_mod( 'header_image' ) );
+		$this->open_view( 'post', $header );
+		$url  = get_theme_mod( 'header_image' );
+		$data = get_theme_mod( 'header_image_data' );
+
+		unregister_default_headers( 'wpdh' );
+
+		$this->assertSame( $header, $url );
+		$this->assertEquals(
+			(object) ( array(
+				'url'           => $header,
+				'thumbnail_url' => $header,
+			) + $size ),
+			$data
+		);
+	}
+
+	/**
+	 * Data provider for test_shows_a_header_outside_the_media_library().
+	 *
+	 * @return array<string, array<int, array<string, int>>>
+	 */
+	public function data_registered_sizes(): array {
+		return array(
+			'without a size' => array( array() ),
+			'with a size'    => array(
+				array(
+					'width'  => 1200,
+					'height' => 280,
+				),
+			),
+		);
+	}
+
+	/**
+	 * Regression: uploads got the size and the attachment of the site's header after the site changed its domain.
+	 */
+	public function test_shows_an_uploaded_header_after_a_domain_change(): void {
+		$attachment_id = self::factory()->attachment->create(
+			array(
+				'file' => 'header.jpg',
+				'guid' => 'https://staging.example.com/header.jpg',
+			)
+		);
+		wp_update_attachment_metadata(
+			$attachment_id,
+			array(
+				'width'  => 1200,
+				'height' => 300,
+			)
+		);
+		update_post_meta( $attachment_id, '_wp_attachment_is_custom_header', get_stylesheet() );
+
+		$this->open_view( 'post', wp_get_attachment_url( $attachment_id ) );
+		$data = get_theme_mod( 'header_image_data' );
+
+		$this->assertSame( array( $attachment_id, 1200, 300 ), array( $data->attachment_id, $data->width, $data->height ) );
+	}
+
+	/**
+	 * Themes that print the size without an image keep that of the site's header.
+	 */
+	public function test_no_header_keeps_the_data_of_the_site_header(): void {
+		$this->open_view( 'post', 'remove-header' );
+
+		$this->assertSame( 'remove-header', get_theme_mod( 'header_image' ) );
+		$this->assertSame( self::SITE_DATA, get_theme_mod( 'header_image_data' ) );
 	}
 
 	/**
