@@ -5,7 +5,7 @@ Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_i
 Requires at least: 3.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 9
+Stable tag: 10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -60,6 +60,17 @@ See TwentyTwelve's `header.php` for reference.
 
 
 ## Changelog
+
+### 10
+* Fixed a fatal error on posts and archives set to a random header when no header images are available. They now show the site’s header image.
+* Fixed uploaded images picked as the random header using the dimensions of a different image.
+* Replaced the Restore Original Header Image button, which did nothing in the block editor, with a Default option that works on every screen.
+* Fixed the profile screen not showing the saved header, and overwriting it on the next save.
+* Fixed the header chosen on a media item’s edit screen not being saved.
+* Fixed saving a post or term changing the header of others saved in the same request.
+* Fixed category, tag and profile screens saving the site’s current header image when no header had been chosen.
+* Added the header selection to other users’ profiles.
+* Removed the header selection from the comment and link edit screens, where it had no effect.
 
 ### 9
 * Fixed the Restore Original Header Image button doing nothing when no header had been selected yet.

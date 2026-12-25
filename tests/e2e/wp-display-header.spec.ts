@@ -180,6 +180,63 @@ test.describe( 'WP Display Header', () => {
 		await expect( metaBox ).toBeAttached( { timeout: 10000 } );
 	} );
 
+	/**
+	 * The block editor sends the meta box as form data, without the button
+	 * that submitted it, so going back to the default has to be a field.
+	 */
+	test( 'choosing Default in the block editor drops the saved header', async ( {
+		page,
+	} ) => {
+		const postId = wp( [
+			'post',
+			'create',
+			'--post_type=post',
+			'--post_status=publish',
+			'--post_title=Back to default',
+			'--porcelain',
+		] );
+		wp( [
+			'post',
+			'meta',
+			'update',
+			postId,
+			'_wpdh_display_header',
+			OVERRIDE_URL,
+		] );
+
+		await loginAsAdmin( page );
+		await page.goto( `/wp-admin/post.php?post=${ postId }&action=edit` );
+		await page.waitForFunction( () =>
+			( window as any ).wp?.data
+				?.select( 'core/editor' )
+				?.getCurrentPostId()
+		);
+		await page.evaluate( () => {
+			const preferences = ( window as any ).wp.data.dispatch(
+				'core/preferences'
+			);
+			preferences.set( 'core/edit-post', 'welcomeGuide', false );
+			preferences.set( 'core/edit-post', 'metaBoxesMainIsOpen', true );
+		} );
+
+		await page.getByLabel( 'Default: Show the site’s header' ).check();
+		const saved = page.waitForResponse( ( response ) =>
+			response.url().includes( 'meta-box-loader' )
+		);
+		await page
+			.getByRole( 'region', { name: 'Editor top bar' } )
+			.getByRole( 'button', { name: 'Save', exact: true } )
+			.click();
+		await saved;
+
+		expect(
+			wp( [
+				'eval',
+				`echo get_post_meta( ${ postId }, '_wpdh_display_header', true );`,
+			] )
+		).toBe( '' );
+	} );
+
 	test( 'theme_mod_header_image filter returns the override when post meta is set', () => {
 		// Create a post and set the per-post header URL via wp-cli — the
 		// same `_wpdh_display_header` post meta the meta box submit

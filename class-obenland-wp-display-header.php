@@ -11,6 +11,15 @@
 class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 
 	/**
+	 * The header picked for "Random", kept so the URL and its dimensions match.
+	 *
+	 * @since 10 - 24.12.2026
+	 *
+	 * @var string|null
+	 */
+	protected $random_header = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.0 - 23.03.2011
@@ -41,6 +50,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 
 		// Save info.
 		$this->hook( 'save_post' );
+		$this->hook( 'edit_attachment', 'save_post' );
 		$this->hook( 'edit_term' );
 		$this->hook( 'personal_options_update', 'update_user' );
 		$this->hook( 'edit_user_profile_update', 'update_user' );
@@ -56,7 +66,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 
 		$this->hook( 'admin_init', 'add_settings_field' );
 		$this->hook( 'show_user_profile', 'edit_form' );
-		$this->hook( 'show_user_profile', 'edit_form' );
+		$this->hook( 'edit_user_profile', 'edit_form' );
 	}
 
 	/**
@@ -135,6 +145,11 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 * @param string $post_type Post type.
 	 */
 	public function add_meta_boxes( $post_type ) {
+		// Comments and links use the same hook.
+		if ( ! post_type_exists( $post_type ) ) {
+			return;
+		}
+
 		add_meta_box(
 			'wp-display-header',
 			esc_html__( 'Header' ),
@@ -229,10 +244,10 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 * @since 1.0 - 22.01.2012
 	 */
 	public function settings_section_callback() {
-		if ( 'profile' === get_current_screen()->base ) {
-			esc_html_e( 'Select a header image for the author page.', 'wp-display-header' );
-		} elseif ( in_array( get_current_screen()->base, array( 'edit-tags', 'term' ), true ) ) {
+		if ( get_current_screen()->taxonomy ) {
 			esc_html_e( 'Select a header image for the taxonomy archive page.', 'wp-display-header' );
+		} else {
+			esc_html_e( 'Select a header image for the author page.', 'wp-display-header' );
 		}
 	}
 
@@ -241,30 +256,17 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 *
 	 * @since 1.0 - 22.01.2012
 	 *
-	 * @global WP_Term $tag Tag term object.
+	 * @global int     $user_id ID of the user being edited.
+	 * @global WP_Term $tag     Tag term object.
 	 */
 	public function header_selection_callback() {
-		$active = '';
+		global $user_id, $tag;
 
-		switch ( get_current_screen()->base ) {
-			case 'profile':
-				$active = get_user_meta( $GLOBALS['profileuser']->ID, $this->textdomain, true );
-				break;
-
-			case 'edit-tags':
-			case 'term':
-				global $tag;
-
-				$active = get_option( 'wpdh_tax_meta', '' );
-				if ( $active ) {
-					$active = isset( $active[ $tag->term_taxonomy_id ] ) ? $active[ $tag->term_taxonomy_id ] : '';
-				}
-				break;
-		}
-
-		// If no header set yet, get default header.
-		if ( ! $active ) {
-			$active = get_theme_mod( 'header_image' );
+		if ( get_current_screen()->taxonomy ) {
+			$tax_meta = get_option( 'wpdh_tax_meta', array() );
+			$active   = isset( $tax_meta[ $tag->term_taxonomy_id ] ) ? $tax_meta[ $tag->term_taxonomy_id ] : '';
+		} else {
+			$active = get_user_meta( $user_id, $this->textdomain, true );
 		}
 
 		$this->header_selection_form( $active );
@@ -279,7 +281,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 * @return int Post ID
 	 */
 	public function save_post( $post_ID ) {
-		$header = $this->get_submitted_header( 'edit_post', $post_ID );
+		$header = $this->get_submitted_header( 'edit_post', $post_ID, 'post_ID' );
 
 		if ( null === $header ) {
 			return $post_ID;
@@ -304,7 +306,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 * @return int Term ID
 	 */
 	public function edit_term( $term_id, $tt_id ) {
-		$header = $this->get_submitted_header( 'edit_term', $term_id );
+		$header = $this->get_submitted_header( 'edit_term', $term_id, 'tag_ID' );
 
 		if ( null === $header ) {
 			return $term_id;
@@ -332,7 +334,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 * @return int User ID
 	 */
 	public function update_user( $user_id ) {
-		$header = $this->get_submitted_header( 'edit_user', $user_id );
+		$header = $this->get_submitted_header( 'edit_user', $user_id, 'user_id' );
 
 		if ( null === $header ) {
 			return $user_id;
@@ -357,11 +359,12 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 *
 	 * @param string $capability Capability required to edit the object.
 	 * @param int    $object_id  ID of the object being edited.
+	 * @param string $id_field   Form field with the ID of the object the form was submitted for.
 	 * @return string|null Header keyword or URL, an empty string when the stored
 	 *                     header should be dropped, or null when the request
 	 *                     carries nothing to save.
 	 */
-	protected function get_submitted_header( $capability, $object_id ) {
+	protected function get_submitted_header( $capability, $object_id, $id_field ) {
 		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
 			return null;
 		}
@@ -376,8 +379,9 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 			return null;
 		}
 
-		if ( isset( $_POST['wpdh-reset-header'] ) ) {
-			return '';
+		// Other objects can be saved in the same request, and keep their header.
+		if ( ! isset( $_POST[ $id_field ] ) || absint( $_POST[ $id_field ] ) !== $object_id ) {
+			return null;
 		}
 
 		if ( ! isset( $_POST[ $this->textdomain ] ) ) {
@@ -427,6 +431,12 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 			<div class="random-header">
 				<p>
 					<label>
+						<input name="wp-display-header" type="radio" value="" <?php checked( '', $active ); ?> />
+						<?php echo wp_kses_post( __( '<strong>Default:</strong> Show the site’s header image.', 'wp-display-header' ) ); ?>
+					</label>
+				</p>
+				<p>
+					<label>
 						<input name="wp-display-header" type="radio" value="random" <?php checked( 'random', $active ); ?> />
 						<?php echo wp_kses_post( __( '<strong>Random:</strong> Show a different image on each page.', 'wp-display-header' ) ); ?>
 					</label>
@@ -452,9 +462,6 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 				</div>
 			<?php endforeach; ?>
 			<div class="clear"></div>
-
-			<?php submit_button( esc_html__( 'Restore Original Header Image', 'wp-display-header' ), 'button', 'wpdh-reset-header', false ); ?>
-			<span class="description"><?php esc_html_e( 'This will restore the original header image. You will not be able to restore any customizations.', 'wp-display-header' ); ?></span>
 		</div>
 		<?php
 	}
@@ -601,8 +608,12 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 	 */
 	protected function get_active_header( $header, $raw = false ) {
 		if ( 'random' === $header && ! $raw ) {
-			$headers = $this->get_headers();
-			$header  = $this->expand_header_url( $headers[ array_rand( $headers ) ]['url'] );
+			if ( null === $this->random_header ) {
+				$headers             = $this->get_headers();
+				$this->random_header = $headers ? $this->expand_header_url( $headers[ array_rand( $headers ) ]['url'] ) : '';
+			}
+
+			$header = $this->random_header;
 		}
 
 		/**
