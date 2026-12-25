@@ -65,6 +65,7 @@ See TwentyTwelve's `header.php` for reference.
 ## Changelog
 
 ### 11
+* Fixed the Donate link missing from the plugin’s row on the Plugins screen.
 * Screen readers now announce every header image with a name.
 
 ### 10
