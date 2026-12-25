@@ -47,6 +47,9 @@ add_filter(
 	}
 );
 
+// A request to the running site is ten times as fast as a WP-CLI command.
+add_action( 'wp_ajax_wpdh_e2e_reset', 'wpdh_e2e_reset' );
+
 /**
  * Uploads an image and makes it one of the theme's header images.
  *
@@ -81,7 +84,7 @@ function wpdh_e2e_upload_header( string $name, int $width, int $height ): array 
 }
 
 /**
- * Creates the content that every test gets, and prints where to find it as JSON.
+ * Creates the content that all tests share, and prints where to find it as JSON.
  */
 function wpdh_e2e_set_up(): void {
 	require_once ABSPATH . 'wp-admin/includes/bookmark.php';
@@ -94,7 +97,6 @@ function wpdh_e2e_set_up(): void {
 		'blue'  => wpdh_e2e_upload_header( 'blue.png', 900, 200 ),
 	);
 	update_post_meta( $images['site']['id'], '_wp_attachment_image_alt', 'Header of the site' );
-	set_theme_mod( 'header_image', $images['site']['url'] );
 	set_theme_mod(
 		'header_image_data',
 		(object) array(
@@ -162,12 +164,14 @@ function wpdh_e2e_set_up(): void {
 	update_option(
 		'wpdh_e2e_content',
 		array(
-			'posts' => array_merge( array_values( $posts ), array( $admin_post ), array_column( $images, 'id' ) ),
-			'terms' => $terms,
-			'user'  => $author,
-			'link'  => $link,
+			'header' => $images['site']['url'],
+			'posts'  => array_merge( array_values( $posts ), array( $admin_post ), array_column( $images, 'id' ) ),
+			'terms'  => $terms,
+			'user'   => $author,
+			'link'   => $link,
 		)
 	);
+	wpdh_e2e_reset();
 
 	echo wp_json_encode(
 		array(
@@ -191,20 +195,36 @@ function wpdh_e2e_set_up(): void {
 }
 
 /**
- * Removes the content and brings back the settings the tests may have changed.
+ * Restores what a test may have changed.
+ */
+function wpdh_e2e_reset(): void {
+	require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
+	switch_theme( 'twentyseventeen' );
+	set_theme_mod( 'header_image', get_option( 'wpdh_e2e_content' )['header'] );
+	delete_option( 'theme_mods_header-support' );
+	// Skips the check for custom headers, which still sees the theme that a test switched to.
+	activate_plugin( 'wp-display-header/wp-display-header.php', '', false, true );
+
+	delete_metadata( 'post', 0, '_wpdh_display_header', '', true );
+	delete_metadata( 'user', 0, 'wp-display-header', '', true );
+	delete_metadata( 'user', 0, 'locale', '', true );
+	delete_option( 'wpdh_tax_meta' );
+}
+
+/**
+ * Removes the content and brings back the settings from before.
  */
 function wpdh_e2e_tear_down(): void {
 	require_once ABSPATH . 'wp-admin/includes/bookmark.php';
-	require_once ABSPATH . 'wp-admin/includes/plugin.php';
+	require_once ABSPATH . 'wp-admin/includes/file.php';
 	require_once ABSPATH . 'wp-admin/includes/user.php';
-
-	switch_theme( 'twentyseventeen' );
-	remove_theme_mod( 'header_image' );
-	remove_theme_mod( 'header_image_data' );
-	activate_plugin( 'wp-display-header/wp-display-header.php' );
 
 	$content = get_option( 'wpdh_e2e_content' );
 	if ( $content ) {
+		wpdh_e2e_reset();
+		// Still there if the test that deletes it failed.
+		delete_plugins( array( 'wp-display-header-copy/wp-display-header.php' ) );
 		foreach ( $content['posts'] as $post_id ) {
 			wp_delete_post( $post_id, true );
 		}
@@ -215,11 +235,9 @@ function wpdh_e2e_tear_down(): void {
 		wp_delete_link( $content['link'] );
 	}
 
-	$admin = get_user_by( 'login', 'admin' )->ID;
-	delete_user_meta( $admin, 'wp-display-header' );
-	delete_user_meta( $admin, 'locale' );
+	remove_theme_mod( 'header_image' );
+	remove_theme_mod( 'header_image_data' );
 	delete_option( 'wpdh_e2e_content' );
-	delete_option( 'wpdh_tax_meta' );
 	update_option( 'show_on_front', 'posts' );
 	update_option( 'page_for_posts', 0 );
 	update_option( 'wp_attachment_pages_enabled', '0' );

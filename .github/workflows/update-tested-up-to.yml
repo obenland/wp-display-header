@@ -97,14 +97,16 @@ jobs:
             - name: npm install
               run: npm ci
 
-            - name: Install Playwright browsers
-              run: npm run test:e2e:install
-
-            - name: Start WordPress (latest stable, with twentyseventeen)
-              run: npm run start
-
-            - name: Start WordPress (tests environment)
-              run: npm run start:test
+            - name: Start both WordPress sites (latest stable) and install the browser
+              # The runner has the system packages. Installing them again slows down the start of WordPress.
+              run: |
+                  node_modules/.bin/playwright install --only-shell chromium &
+                  browser=$!
+                  npm run start:test &
+                  tests=$!
+                  npm run start
+                  wait $browser
+                  wait $tests
 
             - name: Check that both sites run the new WordPress version
               env:

@@ -277,8 +277,10 @@ test.describe( 'themes', () => {
 		await page.getByRole( 'radio', { name: 'Random:' } ).check();
 		await submit( page, 'Update', 'Post updated.' );
 
-		wp( [ 'theme', 'activate', 'header-support' ] );
-		wp( [ 'theme', 'mod', 'set', 'header_image', siteHeader.url ] );
+		wp( [
+			'eval',
+			`switch_theme( 'header-support' ); set_theme_mod( 'header_image', '${ siteHeader.url }' );`,
+		] );
 
 		await page.goto( site.postUrls.book );
 		await expect(
@@ -300,8 +302,10 @@ test.describe( 'themes', () => {
 		page,
 		site,
 	} ) => {
-		wp( [ 'plugin', 'deactivate', 'wp-display-header' ] );
-		wp( [ 'theme', 'activate', 'no-header-support' ] );
+		wp( [
+			'eval',
+			`deactivate_plugins( 'wp-display-header/wp-display-header.php' ); switch_theme( 'no-header-support' );`,
+		] );
 
 		await page.goto( '/wp-admin/plugins.php' );
 		await page
@@ -369,8 +373,10 @@ test( 'the Plugins screen links to the donation page', async ( {
 	);
 
 	// The plugin does nothing else with a theme that has no custom headers.
-	wp( [ 'theme', 'activate', 'no-header-support' ] );
-	wp( [ 'user', 'meta', 'update', 'admin', 'locale', 'de_DE' ] );
+	wp( [
+		'eval',
+		`switch_theme( 'no-header-support' ); update_user_meta( ${ site.users.admin }, 'locale', 'de_DE' );`,
+	] );
 	await page.goto( '/wp-admin/plugins.php' );
 	await expect(
 		row.getByRole( 'link', { name: 'Spenden', exact: true } )
@@ -408,8 +414,10 @@ test( 'the edit screens of comments and links have no header selection', async (
 } );
 
 test( 'the edit screens are translated', async ( { page, site } ) => {
-	wp( [ 'user', 'meta', 'update', 'admin', 'locale', 'de_DE' ] );
-	wp( [ 'theme', 'activate', 'header-support' ] );
+	wp( [
+		'eval',
+		`switch_theme( 'header-support' ); update_user_meta( ${ site.users.admin }, 'locale', 'de_DE' );`,
+	] );
 
 	await page.goto(
 		`/wp-admin/post.php?post=${ site.posts.book }&action=edit`
