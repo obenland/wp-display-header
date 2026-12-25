@@ -41,7 +41,7 @@ See TwentyTwelve's `header.php` for reference.
 ### Plugin Filter Hooks
 
 **wpdh_get_headers** (*array*)
-> All header images to choose from, both the ones that come with the theme and the uploaded ones. The Random option also picks from them. Each is an array with a `url`, a `thumbnail_url` and, for its name, a `description` or an `alt_text`.
+> All header images to choose from, both the ones that come with the theme and the uploaded ones. The Random option also picks from them. Each is an array with a `url`, a `thumbnail_url` and, for its name, a `description` or an `alt_text`. Add the `width` and `height` in pixels, too: without them, the image is shown in the size the theme declares for headers.
 
 **wpdh_get_active_header** (*string*)
 > The header chosen for a post, archive or author page: the URL of an image, `remove-header` for no header, or an empty string for the site’s header. On the edit screen of a post it is `random` for the Random option. Runs before the three filters below.
