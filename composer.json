@@ -9,6 +9,12 @@
     "yoast/phpunit-polyfills": "^4.0",
     "wp-phpunit/wp-phpunit": "^7.1"
   },
+  "scripts": {
+    "test-coverage": [
+      "BOOTSTRAP_COVERAGE=/tmp/wpdh-load.cov XDEBUG_MODE=coverage phpunit --coverage-php /tmp/wpdh.cov",
+      "php tests/merge-coverage.php /tmp/wpdh-load.cov /tmp/wpdh.cov"
+    ]
+  },
   "config": {
     "platform": {
       "php": "7.4.0"

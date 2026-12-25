@@ -127,6 +127,62 @@ class Wpdh_Edit_Screens_Test extends Wpdh_Test_Case {
 	}
 
 	/**
+	 * A term shows its saved header, and the selection says where it takes effect.
+	 */
+	public function test_term_shows_the_saved_header(): void {
+		$term = self::factory()->category->create_and_get();
+		update_option( 'wpdh_tax_meta', array( $term->term_taxonomy_id => self::SITE_HEADER ) );
+
+		set_current_screen( 'edit-category' );
+		$GLOBALS['tag'] = $term; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Set by the term edit screen.
+
+		$this->assertSame( array( self::SITE_HEADER ), $this->checked_options( 'category_edit_form', $term ) );
+		$this->assertStringContainsString( 'Select a header image for the taxonomy archive page.', get_echo( 'do_settings_sections', array( 'wp-display-header' ) ) );
+	}
+
+	/**
+	 * The meta box shows the saved choice, also when it is "Random", which has no fixed image.
+	 */
+	public function test_meta_box_shows_the_saved_choice(): void {
+		$post = self::factory()->post->create_and_get();
+		update_post_meta( $post->ID, '_wpdh_display_header', 'random' );
+
+		add_action( 'wpdh_test_meta_box', array( $this->plugin, 'display_meta_box' ) );
+
+		$this->assertSame( array( 'random' ), $this->checked_options( 'wpdh_test_meta_box', $post ) );
+	}
+
+	/**
+	 * Without any header images, the selection links to the screen for uploading one.
+	 */
+	public function test_links_to_the_header_screen_without_headers(): void {
+		remove_filter( 'wpdh_get_headers', $this->headers_callback );
+
+		$html = get_echo( array( $this->plugin, 'display_meta_box' ), array( self::factory()->post->create_and_get() ) );
+
+		$this->assertSame(
+			'There are no headers available. Please <a href="' . admin_url( 'themes.php?page=custom-header' ) . '">upload a header image</a>!',
+			$html
+		);
+	}
+
+	/**
+	 * The stylesheet loads on the screens with the selection, and only there.
+	 */
+	public function test_stylesheet_loads_where_the_selection_is(): void {
+		$this->plugin->register_scripts_styles();
+
+		set_current_screen( 'dashboard' );
+		do_action( 'admin_enqueue_scripts', 'index.php' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
+		$this->assertFalse( wp_style_is( 'wp-display-header' ) );
+
+		set_current_screen( 'edit-category' );
+		do_action( 'admin_enqueue_scripts', 'term.php' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
+		$this->assertTrue( wp_style_is( 'wp-display-header' ) );
+		$this->assertSame( plugins_url( 'css/wp-display-header.css', dirname( __DIR__, 2 ) . '/wp-display-header.php' ), wp_styles()->registered['wp-display-header']->src );
+	}
+
+	/**
 	 * Regression: media items show the selection, but saving them skips `save_post`.
 	 */
 	public function test_media_item_saves_the_chosen_header(): void {

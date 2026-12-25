@@ -112,6 +112,7 @@ class Wpdh_Update_User_Test extends Wpdh_Test_Case {
 		$_POST = array(
 			'wp-display-header'       => 'https://example.com/author.jpg',
 			'wp-display-header-nonce' => 'not-a-real-nonce',
+			'user_id'                 => $this->subscriber_id,
 		);
 
 		$this->plugin->update_user( $this->subscriber_id );
