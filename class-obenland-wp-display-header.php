@@ -412,7 +412,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 		if ( empty( $headers ) ) {
 			printf(
 			/* translators: Upload URL. */
-				wp_kses_post( __( 'The are no headers available. Please <a href="%s">upload a header image</a>!', 'wp-display-header' ) ),
+				wp_kses_post( __( 'There are no headers available. Please <a href="%s">upload a header image</a>!', 'wp-display-header' ) ),
 				esc_url( add_query_arg( array( 'page' => 'custom-header' ), admin_url( 'themes.php' ) ) )
 			);
 
@@ -452,7 +452,7 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 			foreach ( $headers as $header_key => $header ) :
 				$header_url       = $header['url'];
 				$header_thumbnail = $header['thumbnail_url'];
-				$header_desc      = isset( $header['description'] ) ? $header['description'] : '';
+				$header_desc      = $this->get_header_name( $header );
 				?>
 				<div class="default-header">
 					<label>
@@ -464,6 +464,26 @@ class Obenland_Wp_Display_Header extends Obenland_Wp_Plugins_V5 {
 			<div class="clear"></div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Returns the name of a header, which is all that screen readers have to tell the images apart.
+	 *
+	 * @since 11 - 25.12.2026
+	 *
+	 * @param array $header Header with its URL.
+	 * @return string
+	 */
+	protected function get_header_name( $header ) {
+		foreach ( array( 'description', 'alt_text' ) as $key ) {
+			if ( ! empty( $header[ $key ] ) ) {
+				return $header[ $key ];
+			}
+		}
+
+		$title = isset( $header['attachment_id'] ) ? get_the_title( $header['attachment_id'] ) : '';
+
+		return '' === $title ? rawurldecode( wp_basename( $header['url'] ) ) : $title;
 	}
 
 	/**
