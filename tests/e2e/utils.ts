@@ -1,5 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { test as base, expect, type Page } from '@playwright/test';
+import {
+	test as base,
+	expect,
+	type APIRequestContext,
+	type Page,
+} from '@playwright/test';
 
 type Image = { id: number; url: string; width: number; height: number };
 type PostName = 'post' | 'page' | 'book' | 'media' | 'posts_page';
@@ -21,49 +26,75 @@ export type Site = {
 	link: number;
 };
 
+let container = '';
+
 /**
- * Runs a wp-cli command inside the wp-env container, returning its stdout.
+ * Runs a WP-CLI command on the site, returning what it prints.
  *
- * Each argument is passed through individually (no shell interpolation),
- * so URLs / titles / paths with spaces or quotes don't need escaping and
- * an unsanitised value can't smuggle additional shell commands.
+ * Talks to the container directly. `wp-env run` takes longer, so it only looks up the container.
  *
- * @param args Arguments to append after `wp` in the container.
+ * @param args Arguments to append after `wp`.
  */
 export function wp( args: string[] ): string {
-	return execFileSync(
-		'npx',
-		[ '--no-install', 'wp-env', 'run', 'cli', 'wp', ...args ],
-		{
-			stdio: [ 'ignore', 'pipe', 'pipe' ],
-			cwd: process.cwd(),
-		}
+	container ||= execFileSync(
+		'node_modules/.bin/wp-env',
+		[ 'run', 'cli', 'hostname' ],
+		{ stdio: [ 'ignore', 'pipe', 'pipe' ] }
 	)
+		.toString()
+		.trim();
+
+	return execFileSync( 'docker', [ 'exec', container, 'wp', ...args ], {
+		stdio: [ 'ignore', 'pipe', 'pipe' ],
+	} )
 		.toString()
 		.trim();
 }
 
+type SharedSite = {
+	site: Site;
+	/** Session of the administrator. */
+	session: Awaited< ReturnType< APIRequestContext[ 'storageState' ] > >;
+};
+
 /**
- * Test function that gives each test its own site content and an administrator who is logged in.
+ * Test function whose tests share their site content and an administrator who is logged in.
+ *
+ * Tests may change which headers are chosen, the site's header, the theme, the administrator's
+ * language and whether the plugin is active. All of that is restored after each test.
  */
-export const test = base.extend< { site: Site } >( {
-	site: async ( { page }, use ) => {
-		const site = JSON.parse( wp( [ 'eval', 'wpdh_e2e_set_up();' ] ) );
+export const test = base.extend< { site: Site }, { sharedSite: SharedSite } >( {
+	sharedSite: [
+		async ( { playwright }, use, { project } ) => {
+			const site = JSON.parse( wp( [ 'eval', 'wpdh_e2e_set_up();' ] ) );
 
-		// No test may depend on another server, such as the one for avatars.
-		await page.route( /^https?:\/\/(?!localhost[:/])/, ( route ) =>
-			route.abort()
-		);
+			// Skips the login screen, whose script moves the focus while the fields are being filled.
+			const request = await playwright.request.newContext( {
+				baseURL: project.use.baseURL,
+			} );
+			const login = await request.post( '/wp-login.php', {
+				form: { log: 'admin', pwd: 'password' },
+				maxRedirects: 0,
+			} );
+			expect( login.status() ).toBe( 302 );
+			const session = await request.storageState();
+			await request.dispose();
 
-		// Skips the login screen, whose script moves the focus while the fields are being filled.
-		const login = await page.request.post( '/wp-login.php', {
-			form: { log: 'admin', pwd: 'password' },
-			maxRedirects: 0,
-		} );
-		expect( login.status() ).toBe( 302 );
+			await use( { site, session } );
+			wp( [ 'eval', 'wpdh_e2e_tear_down();' ] );
+		},
+		{ scope: 'worker' },
+	],
 
-		await use( site );
-		wp( [ 'eval', 'wpdh_e2e_tear_down();' ] );
+	storageState: ( { sharedSite }, use ) => use( sharedSite.session ),
+
+	site: async ( { sharedSite, request }, use ) => {
+		await use( sharedSite.site );
+		await expect(
+			await request.post( '/wp-admin/admin-ajax.php', {
+				form: { action: 'wpdh_e2e_reset' },
+			} )
+		).toBeOK();
 	},
 } );
 

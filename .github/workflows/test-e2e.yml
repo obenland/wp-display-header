@@ -54,23 +54,12 @@ jobs:
               if: steps.node-modules.outputs.cache-hit != 'true'
               run: npm ci
 
-            - name: Cache Playwright browsers
-              id: playwright
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-              with:
-                  path: ~/.cache/ms-playwright
-                  key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-
-            - name: Install Playwright browsers
-              if: steps.playwright.outputs.cache-hit != 'true'
-              run: npm run test:e2e:install
-
-            - name: Install Playwright system dependencies
-              if: steps.playwright.outputs.cache-hit == 'true'
-              run: npx playwright install-deps chromium
-
-            - name: Start WordPress (with twentyseventeen)
-              run: npm run start
+            - name: Start WordPress (with twentyseventeen) and install the browser
+              # The runner has the system packages. Installing them again slows down the start of WordPress.
+              run: |
+                  node_modules/.bin/playwright install --only-shell chromium &
+                  npm run start
+                  wait $!
 
             - name: Run Playwright tests
               run: npm run test:e2e
