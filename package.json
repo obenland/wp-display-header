@@ -4,7 +4,7 @@
 	"private": true,
 	"description": "Specify a header image per post and per taxonomy/author archive.",
 	"devDependencies": {
-		"@playwright/test": "^1.66.0",
+		"@playwright/test": "^1.66.1",
 		"@wordpress/env": "^12.4.1",
 		"@wordpress/scripts": "^38.0.1"
 	},
