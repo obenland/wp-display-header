@@ -86,9 +86,9 @@ class Wpdh_Edit_Term_Test extends Wpdh_Test_Case {
 	}
 
 	/**
-	 * The reset button removes only this term's entry.
+	 * Choosing "Default" removes only this term's entry.
 	 */
-	public function test_reset_removes_only_this_terms_entry() {
+	public function test_default_removes_only_this_terms_entry() {
 		update_option(
 			'wpdh_tax_meta',
 			array(
@@ -97,25 +97,13 @@ class Wpdh_Edit_Term_Test extends Wpdh_Test_Case {
 			)
 		);
 
-		$this->post_as( $this->admin_id, 'https://example.com/new.jpg', array( 'wpdh-reset-header' => 'Restore' ) );
+		$this->post_as( $this->admin_id, '' );
 		$this->plugin->edit_term( $this->term_id, $this->tt_id );
 
 		$meta = get_option( 'wpdh_tax_meta' );
 
 		$this->assertArrayNotHasKey( $this->tt_id, $meta );
 		$this->assertSame( 'https://example.com/other.jpg', $meta[999999] );
-	}
-
-	/**
-	 * Reset works when no radio is selected.
-	 */
-	public function test_reset_without_selection_removes_entry() {
-		update_option( 'wpdh_tax_meta', array( $this->tt_id => 'https://example.com/old.jpg' ) );
-
-		$this->post_as( $this->admin_id, null, array( 'wpdh-reset-header' => 'Restore' ) );
-		$this->plugin->edit_term( $this->term_id, $this->tt_id );
-
-		$this->assertSame( '', $this->stored_header() );
 	}
 
 	/**

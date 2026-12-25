@@ -93,24 +93,12 @@ class Wpdh_Update_User_Test extends Wpdh_Test_Case {
 	}
 
 	/**
-	 * The reset button drops the stored header.
+	 * Choosing "Default" drops the stored header.
 	 */
-	public function test_reset_deletes_meta() {
+	public function test_default_deletes_meta() {
 		update_user_meta( $this->subscriber_id, 'wp-display-header', 'https://example.com/old.jpg' );
 
-		$this->post_as( $this->subscriber_id, 'https://example.com/new.jpg', array( 'wpdh-reset-header' => 'Restore' ) );
-		$this->plugin->update_user( $this->subscriber_id );
-
-		$this->assertSame( '', $this->stored_header( $this->subscriber_id ) );
-	}
-
-	/**
-	 * Reset works when no radio is selected.
-	 */
-	public function test_reset_without_selection_deletes_meta() {
-		update_user_meta( $this->subscriber_id, 'wp-display-header', 'https://example.com/old.jpg' );
-
-		$this->post_as( $this->subscriber_id, null, array( 'wpdh-reset-header' => 'Restore' ) );
+		$this->post_as( $this->subscriber_id, '' );
 		$this->plugin->update_user( $this->subscriber_id );
 
 		$this->assertSame( '', $this->stored_header( $this->subscriber_id ) );

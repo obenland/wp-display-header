@@ -61,6 +61,15 @@ See TwentyTwelve's `header.php` for reference.
 
 ## Changelog
 
+### 10
+* Fixed a fatal error on posts and archives set to a random header when no header images are available. They now show the site’s header image.
+* Fixed the random header using the dimensions of a different image.
+* Replaced the Restore Original Header Image button, which did nothing in the block editor, with a Default option that works on every screen.
+* Fixed the profile screen not showing the saved header, and overwriting it on the next save.
+* Fixed category, tag and profile screens saving the site’s current header image when no header had been chosen.
+* Added the header selection to other users’ profiles.
+* Removed the header selection from the comment and link edit screens, where it had no effect.
+
 ### 9
 * Fixed the Restore Original Header Image button doing nothing when no header had been selected yet.
 * Fixed header URLs containing percent-encoded characters, such as non-ASCII file names, being corrupted when saved.

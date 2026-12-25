@@ -64,14 +64,13 @@ abstract class Wpdh_Test_Case extends WP_UnitTestCase {
 	 *
 	 * @param int   $user_id User making the request.
 	 * @param mixed $value   Value for the header field. Pass null to omit it.
-	 * @param array $extra   Additional fields to merge into the request.
 	 * @return string The nonce placed in the request.
 	 */
-	protected function post_as( $user_id, $value, $extra = array() ) {
+	protected function post_as( $user_id, $value ) {
 		wp_set_current_user( $user_id );
 
 		$nonce = wp_create_nonce( 'wp-display-header' );
-		$_POST = array_merge( array( 'wp-display-header-nonce' => $nonce ), $extra );
+		$_POST = array( 'wp-display-header-nonce' => $nonce );
 
 		if ( null !== $value ) {
 			$_POST['wp-display-header'] = $value;
