@@ -230,7 +230,7 @@ class Obenland_Wp_Display_Header {
 	 * @since 1.5 - 22.01.2012
 	 */
 	public function register_scripts_styles() {
-		$plugin_data = get_plugin_data( __FILE__, false, false );
+		$plugin_data = get_plugin_data( __DIR__ . '/wp-display-header.php', false, false );
 		$suffix      = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 
 		wp_register_style(
